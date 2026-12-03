@@ -63,6 +63,7 @@ input[type=range]{width:100%;accent-color:var(--pink);height:40px}
 .err{background:#3a1420;border:1.5px solid var(--red);border-radius:14px;padding:14px;font-size:15px}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 150px}
 .guide ol{margin:0;padding-left:20px}.guide li{margin:6px 0}
+.lnkrow{display:flex;gap:10px;align-items:flex-end}.lnkrow input{min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--night);padding:0 12px;width:100%;font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:3px;text-transform:uppercase}
 .fvcta{justify-content:space-between;text-align:left;min-height:72px;padding:12px 18px;border-color:var(--pink);background:linear-gradient(90deg,#ff3d9a22,var(--night2))}
 .fvcta>span:first-child{display:grid;gap:2px}.fvcta b{font-size:17px}.fvcta>span:last-child{font-size:28px;color:var(--pink)}
 </style>
@@ -102,6 +103,12 @@ input[type=range]{width:100%;accent-color:var(--pink);height:40px}
     </div>
     <button class="pri" id="bStart">Démarrer la caméra</button>
     <div class="row"><button id="bDemo">Voir la démo</button><button id="bHist">Historique</button></div>
+    <div class="card lnk"><h2>Écran sur l'ordi</h2>
+      <p class="small mut" style="margin:0">Le téléphone filme et calcule, l'ordi affiche l'image en direct et les vitesses en grand. Sur l'ordi, ouvre cette appli et choisis « Cet appareil est l'écran ». Scanne son QR code ou tape le code ci-dessous.</p>
+      <div class="lnkrow"><label class="lab" style="flex:1">Code affiché sur l'ordi<input type="text" id="lnkCode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ex. K7RM4"></label><button id="bLink">Relier</button></div>
+      <p class="small" id="lnkTx" aria-live="polite" style="margin:0" hidden></p>
+      <button id="bRecv">Cet appareil est l'écran (ordi)</button>
+    </div>
     <button id="bFvp" class="fvcta"><span><b>Profil force-vitesse en saut</b><span class="small mut">Squat jumps chargés · méthode Samozino / JB Morin</span></span><span aria-hidden="true">›</span></button>
     <div class="card guide"><h2>Bien installer</h2><ol>
       <li>Téléphone fixe, <b>de profil</b>, perpendiculaire à la barre, à hauteur du disque, à 2 ou 3 m.</li>
@@ -149,7 +156,7 @@ input[type=range]{width:100%;accent-color:var(--pink);height:40px}
 </style>
 <section class="screen" id="live" hidden>
   <div id="stage"><video id="cam" playsinline muted autoplay></video><canvas id="demoCv" width="720" height="1000" hidden></canvas><canvas id="ov"></canvas></div>
-  <div class="topbar"><button id="bBack" aria-label="Retour">‹</button><span class="ttl" id="ttl"></span><span class="pill" id="pill">Calibrage</span><button id="bFlip" aria-label="Changer de caméra">⇄</button></div>
+  <div class="topbar"><button id="bBack" aria-label="Retour">‹</button><span class="ttl" id="ttl"></span><span class="pill on" id="lkPill" hidden>Ordi</span><span class="pill" id="pill">Calibrage</span><button id="bFlip" aria-label="Changer de caméra">⇄</button></div>
   <div id="banner"></div>
   <div id="meter" aria-hidden="true"><div id="meterFill"></div></div><div id="meterTx">0,00</div>
   <div class="hud">
@@ -293,6 +300,69 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:10px 5px;
     <button class="pri" id="jvUse" disabled>Utiliser cette mesure</button>
   </div>
 </div>
+<!-- ================= ÉCRAN RÉCEPTEUR (ORDI) ================= -->
+<style>
+#rx{position:fixed;inset:0;background:#050a1c;overflow:hidden}
+#rxPair{height:100%;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center}
+#rxPair h1{font-size:clamp(34px,5vw,52px);font-weight:800}
+.rxcode{font:800 clamp(64px,11vw,120px)/1 "Barlow Condensed",sans-serif;letter-spacing:10px;color:var(--pink)}
+#rxQr{background:#fff;border-radius:16px;padding:12px;width:220px;height:220px;display:grid;place-items:center}
+#rxQr svg{width:100%;height:100%}
+#rxLive{height:100%;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr)}
+#rxStage{position:relative;background:#000;min-height:0;cursor:crosshair}
+#rxVid,#rxOv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#rxNoVid{position:absolute;inset:0;display:grid;place-content:center;color:var(--mut);text-align:center;padding:20px}
+#rxBanner{position:absolute;left:50%;top:16px;transform:translateX(-50%);background:var(--pink);color:#fff;font-weight:700;padding:12px 18px;border-radius:14px;text-align:center;max-width:90%;pointer-events:none}
+.rxside{background:var(--night);border-left:1px solid var(--line);padding:18px 22px;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:16px;min-height:0;overflow:auto}
+.rxtop{display:flex;align-items:center;gap:10px}.rxtop .ttl{font-size:18px}
+#rxV{font-size:clamp(110px,13vw,210px);font-weight:800;letter-spacing:-2px}
+#rxV.pop{animation:pop .35s ease-out}
+.rxbig{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.rxbig .repn b{font-size:clamp(70px,8vw,120px)}
+.rxlive{height:10px;border-radius:10px;background:#ffffff18;overflow:hidden}#rxLiveF{height:100%;width:0;background:var(--pink);transition:width .06s linear}
+#rxChips{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+#rxChips span{font:700 20px/1 "Barlow Condensed",sans-serif;padding:9px 11px;border-radius:10px;background:#ffffff14}
+.rxbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rxbtns button{padding:0 8px}
+#rxStop{position:fixed;inset:0;background:#ff4b3ef0;display:grid;place-content:center;text-align:center;gap:10px;z-index:7;padding:24px;cursor:pointer}
+#rxStop b{font:800 clamp(120px,22vw,260px)/1 "Barlow Condensed",sans-serif}
+@media(max-width:820px){#rxLive{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.rxside{border-left:0;border-top:1px solid var(--line);max-height:60vh}}
+</style>
+<section class="screen" id="rx" hidden>
+  <div id="rxPair">
+    <h1>Écran de la séance</h1>
+    <p class="mut" style="margin:0;max-width:44ch">Sur le téléphone : ouvre l'appli, puis « Écran sur l'ordi ». Scanne ce QR code avec l'appareil photo, ou tape le code.</p>
+    <div id="rxQr" aria-hidden="true"></div>
+    <div class="rxcode" id="rxCode">…</div>
+    <p class="small" id="rxMsg" aria-live="polite" style="margin:0"></p>
+    <p class="small mut" style="margin:0;max-width:46ch">Ordi et téléphone de préférence sur le même wifi. Laisse cette page ouverte.</p>
+    <button id="rxQuit">‹ Accueil</button>
+  </div>
+  <div id="rxLive" hidden>
+    <div id="rxStage"><video id="rxVid" playsinline muted autoplay></video><canvas id="rxOv"></canvas><div id="rxNoVid">En attente de l'image du téléphone…</div><div id="rxBanner" hidden></div></div>
+    <div class="rxside">
+      <div class="rxtop"><span class="ttl" id="rxTtl">Téléphone relié</span><span class="pill" id="rxPill">–</span></div>
+      <div style="display:grid;gap:10px">
+        <div class="rxbig"><div><div class="num" id="rxV">–</div><div class="unit" id="rxSub">m/s · vitesse moyenne de la dernière rép.</div></div><div class="repn"><b id="rxN">0</b><span class="unit">rép.</span></div></div>
+        <div class="rxlive" aria-hidden="true"><div id="rxLiveF"></div></div>
+        <div class="lossbar"><div id="rxLossF" style="position:absolute;left:0;top:0;bottom:0;width:0;border-radius:14px;background:var(--green);transition:width .3s,background .3s"></div><div id="rxTick" style="position:absolute;top:-5px;bottom:-5px;width:3px;background:#fff;border-radius:3px"></div></div>
+        <div class="losstx"><span id="rxLossTx">Perte de vitesse : 0 %</span><span id="rxTgt"></span></div>
+      </div>
+      <div style="display:grid;gap:12px;align-content:start;min-height:0">
+        <div id="rxChips"></div>
+        <div id="rxSum" hidden style="display:grid;gap:10px"><div class="bars" id="rxBars"></div><p class="small mut" id="rxZone" style="margin:0"></p>
+          <div class="row"><button class="pri" id="rxSave">Enregistrer sur cet ordi</button><button id="rxCsv">Copier en CSV</button></div><p class="small" id="rxSMsg" aria-live="polite" style="margin:0"></p>
+          <textarea id="rxBox" hidden readonly style="width:100%;height:110px;background:var(--night2);color:var(--ink);border-radius:12px;border:1px solid var(--line);font:13px monospace"></textarea></div>
+      </div>
+      <div style="display:grid;gap:10px">
+        <div class="row" style="gap:16px"><label class="sw" style="flex:1 1 120px">Voix<input type="checkbox" id="rxVoice"></label><label class="sw" style="flex:1 1 120px">Bip<input type="checkbox" id="rxBeep"></label></div>
+        <div class="rxbtns"><button id="rxRecal">Recalibrer</button><button id="rxAgain">Nouvelle série</button><button class="pri" id="rxEnd" style="font-size:16px;min-height:48px">Terminer</button></div>
+        <button id="rxQuit2" class="small" style="min-height:40px">Déconnecter</button>
+      </div>
+    </div>
+  </div>
+  <div id="rxStop" hidden role="alert"><b>STOP</b><div style="font-size:24px;font-weight:600" id="rxStopTx"></div><div class="small">Clique pour continuer</div></div>
+</section>
 <span id="probe" hidden></span>
 
 <script>
@@ -363,6 +433,7 @@ async function start(isDemo){
   screen('live');resetSet();resetCal();
   if(isDemo){demoT0=performance.now()/1000;const s=pw/srcW;tcol={r:255,g:61,b:154};prev={x:360*s,y:260*s};y0=prev.y;mpp=(1/800)/s;phase='track';banner()}
   running=true;resize();try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
+  lkStart();
   loop();
 }
 function camError(n){
@@ -373,7 +444,7 @@ function camError(n){
     :"Impossible d'ouvrir la caméra. Ferme les autres applis qui l'utilisent, puis réessaie.";
   window.scrollTo(0,0);
 }
-function stopAll(){running=false;cancelAnimationFrame(raf);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}cam.srcObject=null;try{wake&&wake.release()}catch(e){}wake=null;try{speechSynthesis.cancel()}catch(e){}}
+function stopAll(){running=false;lkHang();cancelAnimationFrame(raf);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}cam.srcObject=null;try{wake&&wake.release()}catch(e){}wake=null;try{speechSynthesis.cancel()}catch(e){}}
 function loop(){if(!running)return;
   if(src===cam&&cam.requestVideoFrameCallback)cam.requestVideoFrameCallback((n,m)=>{tick(((m.captureTime||m.expectedDisplayTime||performance.now()))/1000);loop()});
   else raf=requestAnimationFrame(()=>{tick(performance.now()/1000);loop()});
@@ -397,7 +468,7 @@ function tick(t){
     else if(!lost&&t-lastSeen>0.25){lost=true;banner()}
     while(trail.length&&t-trail[0].t>2.5)trail.shift();
   }
-  drawOv();if(++hudN%2===0)updHUD();
+  drawOv();if(++hudN%2===0)updHUD();lkTick(t);
 }
 
 /* ---------- détection des répétitions ---------- */
@@ -422,13 +493,14 @@ function finishRep(t){
   onRep(r);
 }
 function onRep(r){
-  const loss=r.loss,big=$('vBig');big.textContent=fmt(r.mv);big.style.color=lossCol(loss);big.classList.remove('pop');void big.offsetWidth;big.classList.add('pop');
+  const st0=stopped,loss=r.loss,big=$('vBig');big.textContent=fmt(r.mv);big.style.color=lossCol(loss);big.classList.remove('pop');void big.offsetWidth;big.classList.add('pop');
   $('vSub').textContent=`m/s · pic ${fmt(r.pv)} · ${fmt(r.rom*100,0)} cm`;
   $('repChips').innerHTML=reps.map((x,i)=>`<span style="color:${lossCol(x.loss)}">R${i+1} ${fmt(x.mv)}</span>`).join('');$('repChips').scrollLeft=1e4;
   if(S.beep)beep(1050,0.08);say(fmt(r.mv).replace(',',' virgule '));banner();
   if(S.target&&loss>=S.target&&!stopped){stopped=true;
     $('stopTx').textContent=`Perte de vitesse ${fmt(loss,0)} % : objectif de ${S.target} % atteint`;const s=$('stop');s.hidden=false;s.classList.remove('show');void s.offsetWidth;s.classList.add('show');
     beep(440,0.25,0.35,0.15);beep(440,0.25,0.35,0.5);try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}setTimeout(()=>say('Stop. Fin de série.'),900)}
+  lkSend({t:'rep',reps:lkReps(),best,stop:stopped&&!st0,loss});
   updHUD(true);
 }
 $('stop').onclick=()=>{$('stop').hidden=true};
@@ -453,17 +525,20 @@ function drawOv(){
 }
 stage.addEventListener('pointerdown',e=>{
   if(!running||phase==='track')return;const b=stage.getBoundingClientRect(),r=rect(),x=(e.clientX-b.left-r.x)/r.k,y=(e.clientY-b.top-r.y)/r.k;
-  if(x<0||y<0||x>pw||y>ph)return;
+  calTap(x,y);
+});
+function calTap(x,y){
+  if(!running||phase==='track'||x<0||y<0||x>pw||y>ph)return;
   if(phase==='marker'){tcol=sample(x,y);prev={x,y};phase='top'}
   else if(phase==='top'){pTop={x,y};phase='bottom'}
   else{pBot={x,y};const dd=Math.hypot(pTop.x-x,pTop.y-y);if(dd<8){pTop=pBot=null;phase='top'}else{mpp=(S.diam/100)/dd;y0=prev.y;lastSeen=performance.now()/1000;phase='track';T=[];Y=[];if(S.beep)beep(660,0.1)}}
   banner();
-});
+}
 $('bRecal').onclick=()=>{if(demo)return;resetCal();resetSet()};
-$('bBack').onclick=()=>{stopAll();screen('home')};
+$('bBack').onclick=()=>{stopAll();screen('home');lkSend({t:'idle'})};
 $('bFlip').onclick=async()=>{S.back=!S.back;$('back').checked=S.back;saveS();stopAll();await start(false)};
 $('bStart').onclick=()=>start(false);$('bDemo').onclick=()=>start(true);
-$('bEnd').onclick=()=>{stopAll();showSum()};
+$('bEnd').onclick=()=>{stopAll();showSum();lkSend({t:'end',reps:lkReps(),best,demo})};
 
 /* ---------- démo ---------- */
 const DEMO=[0.62,0.66,0.72,0.79,0.88,1.0];
@@ -724,6 +799,149 @@ jv.querySelector('.steps').onclick=e=>{const b=e.target.closest('button');if(!b|
 $('jvA').onclick=()=>{if(!jvV.src)return;jvA=jvV.currentTime;jvShow()};$('jvB').onclick=()=>{if(!jvV.src)return;jvB=jvV.currentTime;jvShow()};
 $('jvFps').oninput=$('jvSlow').oninput=jvShow;
 $('jvUse').onclick=()=>{const f=jvFps(),tf=Math.round((jvB-jvA)*f)/(f*jvSlow()),L=FV.loads[jvTarget.i];L.t[jvTarget.j]=FV.mode==='t'?(tf*1000).toFixed(0):(G*tf*tf/8*100).toFixed(1);fvSaveDraft();jv.hidden=true;fvRenderInputs()};
+
+/* ---------- liaison téléphone (caméra) → ordi (écran), WebRTC via PeerJS ---------- */
+const RXP='vitessebarre-rx-',CODECH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const libs={};
+const loadLib=src=>libs[src]||(libs[src]=new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{delete libs[src];ko(new Error(src))};document.head.appendChild(s)}));
+const cleanCode=c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+
+/* côté téléphone */
+const LK={peer:null,conn:null,call:null,ok:false,last:0,code:''};
+function lkMsg(t,c){const e=$('lnkTx');e.hidden=!t;e.textContent=t||'';e.className='small '+(c||'');$('lkPill').hidden=!LK.ok}
+function lkSend(o){if(LK.ok&&LK.conn&&LK.conn.open){try{LK.conn.send(o)}catch(e){}}}
+const lkReps=()=>reps.map(r=>({mv:+r.mv.toFixed(3),pv:+r.pv.toFixed(3),rom:+r.rom.toFixed(3),dur:+r.dur.toFixed(3),loss:+r.loss.toFixed(1)}));
+const lkInfo=()=>({ex:S.ex,load:S.load,target:S.target});
+function lkClose(){LK.ok=false;lkHang();try{LK.conn&&LK.conn.close()}catch(e){}try{LK.peer&&LK.peer.destroy()}catch(e){}LK.peer=LK.conn=null;$('bLink').textContent='Relier';$('bLink').disabled=false;$('lkPill').hidden=true}
+async function lkLink(code){
+  code=cleanCode(code);
+  if(code.length<4){lkMsg('Tape le code affiché sur l\'ordi.','warn');return}
+  $('lnkCode').value=code;lkClose();LK.code=code;lkMsg('Connexion à l\'ordi '+code+'…');$('bLink').disabled=true;
+  try{await loadLib('lib/peerjs.min.js')}catch(e){lkMsg('Impossible de charger le module de liaison. Vérifie la connexion internet.','bad');$('bLink').disabled=false;return}
+  const p=new Peer();LK.peer=p;
+  const to=setTimeout(()=>{if(!LK.ok&&LK.peer===p){lkClose();lkMsg('Pas de réponse de l\'ordi. Vérifie le code et que la page écran est bien ouverte.','bad')}},15000);
+  p.on('open',()=>{const c=p.connect(RXP+code,{reliable:true});LK.conn=c;
+    c.on('open',()=>{clearTimeout(to);LK.ok=true;LS.set('lnk',code);$('bLink').disabled=false;$('bLink').textContent='Délier';
+      lkMsg('Relié à l\'ordi '+code+'. Démarre la caméra : l\'image et les vitesses partent sur l\'ordi.','ok');lkSend({t:'hello',...lkInfo()});if(running)lkStart()});
+    c.on('data',lkCmd);
+    c.on('close',()=>{if(LK.conn!==c)return;const was=LK.ok;lkClose();if(was)lkMsg('Liaison avec l\'ordi coupée. Touche « Relier » pour reconnecter.','bad')});
+  });
+  p.on('error',e=>{if(LK.peer!==p||LK.ok)return;clearTimeout(to);lkClose();
+    lkMsg(e.type==='peer-unavailable'?'Aucun ordi avec le code '+code+'. Vérifie le code et que la page écran est ouverte.':/network|server-error|socket/.test(e.type)?'Pas d\'accès au service de liaison. Vérifie internet.':'Liaison impossible ('+e.type+').','bad')});
+}
+function lkStart(){
+  if(!LK.ok)return;LK.last=0;lkHang();
+  lkSend({t:'start',...lkInfo(),demo,ar:pw/ph});
+  let s=null;try{s=demo?(dcv.captureStream?dcv.captureStream(30):null):stream}catch(e){}
+  if(s&&LK.peer)try{LK.call=LK.peer.call(RXP+LK.code,s)}catch(e){}
+}
+function lkHang(){try{LK.call&&LK.call.close()}catch(e){}LK.call=null}
+function lkTick(t){
+  if(!LK.ok)return;if(t<LK.last)LK.last=0;if(t-LK.last<0.066)return;LK.last=t;
+  const N=p=>p?[+(p.x/pw).toFixed(4),+(p.y/ph).toFixed(4)]:null;
+  lkSend({t:'s',v:+vNow.toFixed(3),ph:phase,lost,m:phase==='marker'?null:N(prev),a:N(pTop),b:N(pBot),n:reps.length});
+}
+function lkCmd(d){
+  if(!d||typeof d!=='object')return;
+  if(d.t==='tap'&&running)calTap(d.x*pw,d.y*ph);
+  else if(d.t==='recal'&&running)$('bRecal').onclick();
+  else if(d.t==='end'&&running)$('bEnd').onclick();
+  else if(d.t==='again'&&!running&&$('fvp').hidden)start(demo);
+}
+$('bLink').onclick=()=>{if(LK.ok){lkClose();lkMsg('Ordi délié.')}else lkLink($('lnkCode').value)};
+$('lnkCode').onkeydown=e=>{if(e.key==='Enter')$('bLink').onclick()};
+{const q=new URLSearchParams(location.search).get('ordi');
+ if(q){try{history.replaceState(null,'',location.pathname)}catch(e){}lkLink(q)}else $('lnkCode').value=LS.get('lnk','')}
+
+/* côté ordi (écran) */
+const RX={peer:null,conn:null,call:null,code:'',reps:[],best:0,trail:[],s:null,info:{},ar:0,ended:false,wake:null,raf:0,
+  voice:LS.get('rxv',true),beep:LS.get('rxb',true)};
+const rxv=$('rxVid'),rxo=$('rxOv'),rxg=rxo.getContext('2d'),rxSt=$('rxStage');
+function rxGen(){const a=new Uint32Array(5);crypto.getRandomValues(a);return [...a].map(x=>CODECH[x%CODECH.length]).join('')}
+async function rxOpen(){
+  ensureAudio();screen('rx');rxShowLive(false);$('rxCode').textContent='…';$('rxQr').innerHTML='';$('rxMsg').textContent='Préparation…';
+  if(inFrame){$('rxMsg').textContent='Ouvre l\'appli depuis son adresse web pour utiliser le mode écran.'}
+  try{await Promise.all([loadLib('lib/peerjs.min.js'),loadLib('lib/qrcode.js')])}catch(e){$('rxMsg').textContent='Impossible de charger le module de liaison. Vérifie la connexion internet.';return}
+  try{RX.wake=await navigator.wakeLock?.request('screen')}catch(e){}
+  rxPeer(LS.get('rxcode','')||rxGen(),0);cancelAnimationFrame(RX.raf);rxLoop();
+}
+function rxPeer(code,tries){
+  rxClose(true);RX.code=code;const p=new Peer(RXP+code);RX.peer=p;
+  p.on('open',()=>{LS.set('rxcode',code);$('rxCode').textContent=code;$('rxMsg').textContent='En attente du téléphone…';rxQR(code)});
+  p.on('error',e=>{if(RX.peer!==p)return;if(e.type==='unavailable-id'&&tries<4){rxPeer(rxGen(),tries+1);return}if(e.type==='peer-unavailable')return;
+    $('rxMsg').textContent=/network|server-error|socket/.test(e.type)?'Pas d\'accès au service de liaison. Vérifie internet puis recharge la page.':'Problème de liaison ('+e.type+'). Recharge la page.'});
+  p.on('disconnected',()=>{if(RX.peer===p&&!p.destroyed)setTimeout(()=>{try{!p.destroyed&&p.reconnect()}catch(e){}},1000)});
+  p.on('connection',c=>{const old=RX.conn;RX.conn=c;try{old&&old.close()}catch(e){}
+    c.on('open',()=>{if(RX.conn===c)rxShowLive(true)});c.on('data',rxData);
+    c.on('close',()=>{if(RX.conn!==c)return;RX.conn=null;rxShowLive(false);$('rxMsg').textContent='Téléphone déconnecté. En attente…'})});
+  p.on('call',call=>{const old=RX.call;RX.call=call;try{old&&old.close()}catch(e){}call.answer();
+    call.on('stream',s=>{if(RX.call!==call)return;rxv.srcObject=s;rxv.play().catch(()=>{});$('rxNoVid').hidden=true});
+    call.on('close',()=>{if(RX.call!==call)return;RX.call=null;rxv.srcObject=null;$('rxNoVid').hidden=false})});
+}
+function rxClose(keep){
+  for(const k of ['call','conn'])try{RX[k]&&RX[k].close()}catch(e){}
+  try{RX.peer&&RX.peer.destroy()}catch(e){}RX.peer=RX.conn=RX.call=null;rxv.srcObject=null;$('rxNoVid').hidden=false;
+  if(!keep){cancelAnimationFrame(RX.raf);try{RX.wake&&RX.wake.release()}catch(e){}RX.wake=null}
+}
+function rxQR(code){try{const q=qrcode(0,'M');q.addData(location.origin+location.pathname+'?ordi='+code);q.make();$('rxQr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){$('rxQr').hidden=true}}
+function rxShowLive(on){$('rxPair').hidden=on;$('rxLive').hidden=!on}
+function rxTitle(){const i=RX.info;$('rxTtl').textContent=(i.demo?'Démo · ':'')+(i.ex||'Série')+(i.load?' · '+String(i.load).replace('.',',')+' kg':'');
+  $('rxTgt').textContent=i.target?'objectif : stop à '+i.target+' %':'pas d\'objectif de perte';$('rxTick').style.left=i.target?`calc(${Math.min(100,i.target/40*100)}% - 1px)`:'-10px'}
+function rxPill(){const s=RX.s,p=$('rxPill');
+  if(RX.ended){p.className='pill';p.textContent='Série terminée';return}
+  if(!s){p.className='pill';p.textContent='Téléphone à l\'accueil';return}
+  p.className='pill'+(s.ph==='track'?(s.lost?' lost':' on'):'');p.textContent=s.ph!=='track'?'Calibrage':s.lost?'Marqueur perdu':'Suivi actif'}
+function rxBanner(){const b=$('rxBanner'),s=RX.s,m={marker:'Clique sur la gommette dans l\'image',top:'Clique sur le bord haut du disque',bottom:'Clique sur le bord bas du disque'};
+  const t=!RX.ended&&s&&m[s.ph];b.hidden=!t;if(t)b.textContent=t}
+function rxReset(){RX.reps=[];RX.best=0;RX.trail=[];RX.ended=false;$('rxChips').innerHTML='';$('rxV').textContent='–';$('rxV').style.color='';$('rxSub').textContent='m/s · vitesse moyenne de la dernière rép.';
+  $('rxSum').hidden=true;$('rxChips').hidden=false;$('rxStop').hidden=true;rxLoss()}
+function rxLoss(){const n=RX.reps.length,L=n?RX.reps[n-1].loss:0;$('rxN').textContent=n;$('rxLossF').style.width=Math.min(100,L/40*100)+'%';$('rxLossF').style.background=lossCol(L);$('rxLossTx').textContent=`Perte de vitesse : ${fmt(L,0)} %`}
+function rxSay(t){try{if(!RX.voice||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=1.12;speechSynthesis.speak(u)}catch(e){}}
+function rxData(d){
+  if(!d||typeof d!=='object')return;
+  if(d.t==='hello'){RX.info=d;RX.s=null;rxTitle()}
+  else if(d.t==='start'){RX.info=d;RX.ar=d.ar||0;RX.s=null;rxReset();rxTitle()}
+  else if(d.t==='idle'){RX.s=null;RX.trail=[]}
+  else if(d.t==='s'){RX.s=d;RX.ended=false;const now=performance.now()/1000;
+    if(d.ph==='track'&&d.m&&!d.lost)RX.trail.push({x:d.m[0],y:d.m[1],t:now});while(RX.trail.length&&now-RX.trail[0].t>2.5)RX.trail.shift();
+    const v=Math.max(0,d.v||0);$('rxLiveF').style.width=Math.min(100,v/1.5*100)+'%'}
+  else if(d.t==='rep'&&Array.isArray(d.reps)&&d.reps.length){RX.reps=d.reps;RX.best=d.best;const r=d.reps[d.reps.length-1],big=$('rxV');
+    big.textContent=fmt(r.mv);big.style.color=lossCol(r.loss);big.classList.remove('pop');void big.offsetWidth;big.classList.add('pop');
+    $('rxSub').textContent=`m/s · pic ${fmt(r.pv)} · ${fmt(r.rom*100,0)} cm`;
+    $('rxChips').innerHTML=d.reps.map((x,i)=>`<span style="color:${lossCol(x.loss)}">R${i+1} ${fmt(x.mv)}</span>`).join('');rxLoss();
+    if(RX.beep)beep(1050,0.08);rxSay(fmt(r.mv).replace(',',' virgule '));
+    if(d.stop){$('rxStopTx').textContent=`Perte de vitesse ${fmt(r.loss,0)} % : objectif de ${RX.info.target} % atteint`;$('rxStop').hidden=false;
+      if(RX.beep){beep(440,0.25,0.35,0.15);beep(440,0.25,0.35,0.5)}setTimeout(()=>rxSay('Stop. Fin de série.'),900)}}
+  else if(d.t==='end'){RX.reps=Array.isArray(d.reps)?d.reps:[];RX.best=d.best||0;RX.info.demo=d.demo;RX.ended=true;RX.s=null;RX.trail=[];$('rxLiveF').style.width='0';rxLoss();rxSum()}
+  rxPill();rxBanner();
+}
+function rxSum(){const R=RX.reps,n=R.length;$('rxChips').hidden=true;$('rxSum').hidden=false;$('rxBox').hidden=true;
+  $('rxBars').innerHTML=n?R.map((r,i)=>`<div class="bar"><span>R${i+1}</span><i style="width:${(r.mv/RX.best*100).toFixed(1)}%;background:${lossCol(r.loss)}"></i><span>${fmt(r.mv)} m/s</span></div>`).join(''):'<p class="mut" style="margin:0">Aucune répétition détectée.</p>';
+  $('rxZone').textContent=n?`Meilleure ${fmt(RX.best)} m/s · zone : ${zone(RX.best)}.`:'';
+  $('rxSMsg').textContent=RX.info.demo?'Démo : non enregistrable.':'';$('rxSave').disabled=!!RX.info.demo||!n}
+$('rxSave').onclick=()=>{const load=parseFloat(String(RX.info.load||'').replace(',','.')),R=RX.reps;if(!R.length)return;
+  const H=LS.get('hist',[]);H.unshift({d:today(),ex:RX.info.ex||'Autre',load:load>0?load:null,reps:R.map(r=>+r.mv),best:+(+RX.best).toFixed(3),loss:+R[R.length-1].loss});LS.set('hist',H);
+  $('rxSave').disabled=true;$('rxSMsg').textContent='Série enregistrée dans l\'historique de cet ordi.'};
+$('rxCsv').onclick=async()=>{const txt=['rep;v_moy;v_pic;amplitude_cm;duree_s;perte_pct',...RX.reps.map((r,i)=>[i+1,fmt(r.mv,3),fmt(r.pv,3),fmt(r.rom*100,1),fmt(r.dur,2),fmt(r.loss,1)].join(';'))].join('\n');
+  try{await navigator.clipboard.writeText(txt);$('rxSMsg').textContent='CSV copié.'}catch(e){const b=$('rxBox');b.hidden=false;b.value=txt;b.select()}};
+const rxCmd=t=>{if(RX.conn&&RX.conn.open)try{RX.conn.send({t})}catch(e){}};
+$('rxRecal').onclick=()=>rxCmd('recal');$('rxEnd').onclick=()=>rxCmd('end');$('rxAgain').onclick=()=>rxCmd('again');
+$('rxStop').onclick=()=>{$('rxStop').hidden=true};
+$('rxQuit').onclick=$('rxQuit2').onclick=()=>{rxClose();screen('home')};
+$('bRecv').onclick=rxOpen;
+for(const[k,id]of[['voice','rxVoice'],['beep','rxBeep']]){$(id).checked=RX[k];$(id).onchange=()=>{RX[k]=$(id).checked;LS.set(k==='voice'?'rxv':'rxb',RX[k])}}
+function rxRect(){const W=rxSt.clientWidth,H=rxSt.clientHeight,a=rxv.videoWidth?rxv.videoWidth/rxv.videoHeight:(RX.ar||16/9);
+  let w=W,h=W/a;if(h>H){h=H;w=H*a}return{x:(W-w)/2,y:(H-h)/2,w,h}}
+rxSt.addEventListener('pointerdown',e=>{const s=RX.s;if(!s||s.ph==='track')return;const b=rxSt.getBoundingClientRect(),r=rxRect(),x=(e.clientX-b.left-r.x)/r.w,y=(e.clientY-b.top-r.y)/r.h;
+  if(x<0||y<0||x>1||y>1)return;if(RX.conn&&RX.conn.open)try{RX.conn.send({t:'tap',x,y})}catch(err){}});
+function rxLoop(){RX.raf=requestAnimationFrame(rxLoop);if($('rx').hidden||$('rxLive').hidden)return;
+  const d=devicePixelRatio||1,W=rxSt.clientWidth,H=rxSt.clientHeight;if(rxo.width!==Math.round(W*d)||rxo.height!==Math.round(H*d)){rxo.width=Math.round(W*d);rxo.height=Math.round(H*d)}
+  const g=rxg;g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);const s=RX.s;if(!s)return;const r=rxRect(),P=p=>[r.x+p[0]*r.w,r.y+p[1]*r.h];g.lineCap='round';
+  const tr=RX.trail;if(tr.length>1){g.lineWidth=5;for(let i=1;i<tr.length;i++){g.strokeStyle=`rgba(255,75,62,${0.15+0.85*i/tr.length})`;g.beginPath();g.moveTo(...P([tr[i-1].x,tr[i-1].y]));g.lineTo(...P([tr[i].x,tr[i].y]));g.stroke()}}
+  if(s.m){const[x,y]=P(s.m);g.lineWidth=3;g.strokeStyle=s.lost?'#ffb020':'#fff';g.beginPath();g.arc(x,y,18,0,7);g.stroke()}
+  for(const p of [s.a,s.b])if(p){const[x,y]=P(p);g.fillStyle='#2e5cff';g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(x,y,9,0,7);g.fill();g.stroke()}
+  if(s.a&&s.b&&s.ph!=='track'){g.setLineDash([6,6]);g.strokeStyle='#fff';g.beginPath();g.moveTo(...P(s.a));g.lineTo(...P(s.b));g.stroke();g.setLineDash([])}
+}
 
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!inFrame)navigator.serviceWorker.register('sw.js').catch(()=>{});
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&running&&!wake){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
