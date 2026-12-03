@@ -112,8 +112,8 @@ input[type=range]{width:100%;accent-color:var(--pink);height:40px}
     <button id="bFvp" class="fvcta"><span><b>Profil force-vitesse en saut</b><span class="small mut">Squat jumps chargés · méthode Samozino / JB Morin</span></span><span aria-hidden="true">›</span></button>
     <div class="card guide"><h2>Bien installer</h2><ol>
       <li>Téléphone fixe, <b>de profil</b>, perpendiculaire à la barre, à hauteur du disque, à 2 ou 3 m.</li>
-      <li>Gommette rose ou verte fluo, environ 3 cm, au centre du disque.</li>
-      <li>Touche la gommette, puis le bord haut et le bord bas du disque : la mesure démarre.</li>
+      <li>Gommette rose ou verte fluo et mate, au moins 3 cm (4 à 5 cm pour les mouvements rapides), au centre du disque.</li>
+      <li>Touche la gommette (elle est entourée en pointillés quand l'appli la voit), puis le bord haut et le bord bas du disque : la mesure démarre.</li>
       <li>Bonne lumière, et rien de la même couleur que la gommette dans le champ.</li></ol>
       <p class="small mut" style="margin:0" id="installTx"></p></div>
   </div>
@@ -403,19 +403,20 @@ function say(txt){try{if(!S.voice||!window.speechSynthesis)return;speechSynthesi
 const stage=$('stage'),cam=$('cam'),dcv=$('demoCv'),dx=dcv.getContext('2d'),ov=$('ov'),ox=ov.getContext('2d');
 const wc=document.createElement('canvas'),wx=wc.getContext('2d',{willReadFrequently:true});
 let src=null,srcW=0,srcH=0,pw=0,ph=0,running=false,stream=null,demo=false,demoT0=0,wake=null,raf=0;
-let phase='marker',tcol=null,prev=null,pTop=null,pBot=null,mpp=null,y0=0,lastSeen=0,lost=false,lastT=-1;
+let pvel={x:0,y:0},phase='marker',tcol=null,prev=null,pTop=null,pBot=null,mpp=null,y0=0,lastSeen=0,lost=false,lastT=-1;
 let T=[],Y=[],trail=[],vNow=0,st='idle',upN=0,upT=0,lowT=0,reps=[],best=0,stopped=false,hudN=0;
 
 function resetSet(){T=[];Y=[];trail=[];vNow=0;st='idle';upN=0;lowT=0;reps=[];best=0;stopped=false;lastT=-1;updHUD(true);$('repChips').innerHTML='';$('vBig').textContent='–';$('vBig').style.color=''}
-function resetCal(){phase='marker';tcol=prev=pTop=pBot=mpp=null;lost=false;banner()}
+function resetCal(){pvel={x:0,y:0};cands=[];phase='marker';tcol=prev=pTop=pBot=mpp=null;lost=false;banner()}
 function banner(){
   const b=$('banner'),p=$('pill');
-  const m={marker:'Touche la gommette sur l\'image',top:'Touche le bord haut du disque',bottom:'Touche le bord bas du disque'};
+  const m={marker:cands.length?'Touche la gommette entourée en pointillés':'Touche la gommette sur l\'image',top:'Touche le bord haut du disque',bottom:'Touche le bord bas du disque'};
   if(demo&&phase==='track'){b.hidden=reps.length>0;b.textContent='Démo : 6 squats simulés';}
   else{b.hidden=phase==='track';b.textContent=m[phase]||''}
   p.className='pill'+(phase==='track'?(lost?' lost':' on'):'');p.textContent=phase!=='track'?'Calibrage':lost?'Marqueur perdu':'Suivi actif';
   calLayout();
 }
+let calT=0;function calMsg(t){const b=$('banner');b.hidden=false;b.textContent=t;b.style.background='var(--amber)';b.style.color='#2a1800';clearTimeout(calT);calT=setTimeout(()=>{b.style.background=b.style.color='';banner()},2600);try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}}
 function calLayout(){const L=$('live'),cal=phase!=='track'&&!demo,was=L.classList.contains('cal');L.classList.toggle('cal',cal);
   stage.style.top=cal?L.querySelector('.topbar').offsetHeight+'px':'0';stage.style.bottom=cal?L.querySelector('.hud').offsetHeight+'px':'0';if(was!==cal&&running)resize()}
 $('ttl').textContent='';
@@ -434,9 +435,9 @@ async function start(isDemo){
     for(let i=0;i<50&&!cam.videoWidth;i++)await new Promise(r=>setTimeout(r,60));
     src=cam;srcW=cam.videoWidth;srcH=cam.videoHeight;
   }
-  const k=Math.min(1,480/Math.max(srcW,srcH));pw=Math.round(srcW*k);ph=Math.round(srcH*k);wc.width=pw;wc.height=ph;
+  const k=Math.min(1,640/Math.max(srcW,srcH));pw=Math.round(srcW*k);ph=Math.round(srcH*k);wc.width=pw;wc.height=ph;
   screen('live');resetSet();resetCal();
-  if(isDemo){demoT0=performance.now()/1000;const s=pw/srcW;tcol={r:255,g:61,b:154};prev={x:360*s,y:260*s};y0=prev.y;mpp=(1/800)/s;phase='track';banner()}
+  if(isDemo){demoT0=performance.now()/1000;const s=pw/srcW;tcol=mkCol(...hsv(255,61,154),180);prev={x:360*s,y:260*s};y0=prev.y;mpp=(1/800)/s;phase='track';banner()}
   running=true;resize();try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
   lkStart();
   loop();
@@ -454,21 +455,70 @@ function loop(){if(!running)return;
   if(src===cam&&cam.requestVideoFrameCallback)cam.requestVideoFrameCallback((n,m)=>{tick(((m.captureTime||m.expectedDisplayTime||performance.now()))/1000);loop()});
   else raf=requestAnimationFrame(()=>{tick(performance.now()/1000);loop()});
 }
-function find(p,R,c,tol2){
-  const x0=Math.max(0,Math.floor(p.x-R)),y0_=Math.max(0,Math.floor(p.y-R)),x1=Math.min(pw,Math.ceil(p.x+R)),y1=Math.min(ph,Math.ceil(p.y+R)),w=x1-x0,h=y1-y0_;
-  if(w<2||h<2)return null;const d=wx.getImageData(x0,y0_,w,h).data;let sx=0,sy=0,n=0,r=0,g=0,b=0;
-  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=(j*w+i)*4,dr=d[k]-c.r,dg=d[k+1]-c.g,db=d[k+2]-c.b;if(dr*dr+dg*dg+db*db<tol2){sx+=i;sy+=j;n++;r+=d[k];g+=d[k+1];b+=d[k+2]}}
-  return n<4?null:{x:x0+sx/n,y:y0_+sy/n,r:r/n,g:g/n,b:b/n};
+/* Suivi couleur en teinte/saturation (insensible aux variations de lumière) + choix de la tache la plus probable */
+function hsv(r,g,b){const mx=r>g?(r>b?r:b):(g>b?g:b),mn=r<g?(r<b?r:b):(g<b?g:b),d=mx-mn;let h=0;if(d){if(mx===r)h=((g-b)/d+6)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60}return[h,mx?d/mx:0,mx/255]}
+const hdist=(a,b)=>{const d=Math.abs(a-b)%360;return d>180?360-d:d};
+function mkCol(h,s,v,n){return{h,s,v,n:n||0,smin:Math.max(0.22,s*0.45),vmin:Math.max(0.1,v*0.3)}}
+let MK=null,BUF=null;
+function blobs(x0,y0_,w,h,c,wide){
+  const d=wx.getImageData(x0,y0_,w,h).data,N=w*h,ht=(6+S.tol*0.3)*(wide?1.7:1),smin=wide?c.smin*0.7:c.smin,vmin=wide?c.vmin*0.8:c.vmin;
+  if(!BUF||BUF.length<N){BUF=new Int32Array(N);MK=new Uint8Array(N)}const mk=MK,st=BUF;
+  for(let i=0,k=0;i<N;i++,k+=4){const[hh,ss,vv]=hsv(d[k],d[k+1],d[k+2]);mk[i]=ss>=smin&&vv>=vmin&&hdist(hh,c.h)<=ht?1:0}
+  const out=[];
+  for(let i=0;i<N;i++){if(mk[i]!==1)continue;let sp=0,n=0,sx=0,sy=0,hs=0,hc=0,s=0,v=0,edge=false;st[sp++]=i;mk[i]=2;
+    while(sp){const q=st[--sp],qx=q%w,qy=(q-qx)/w,k=q*4;n++;if(qx===0||qy===0||qx===w-1||qy===h-1)edge=true;sx+=qx;sy+=qy;const[hh,ss,vv]=hsv(d[k],d[k+1],d[k+2]);hs+=Math.sin(hh*Math.PI/180);hc+=Math.cos(hh*Math.PI/180);s+=ss;v+=vv;
+      if(qx>0&&mk[q-1]===1){mk[q-1]=2;st[sp++]=q-1}if(qx<w-1&&mk[q+1]===1){mk[q+1]=2;st[sp++]=q+1}
+      if(qy>0&&mk[q-w]===1){mk[q-w]=2;st[sp++]=q-w}if(qy<h-1&&mk[q+w]===1){mk[q+w]=2;st[sp++]=q+w}}
+    if(n>=3)out.push({x:x0+sx/n+0.5,y:y0_+sy/n+0.5,n,edge,h:(Math.atan2(hs,hc)*180/Math.PI+360)%360,s:s/n,v:v/n})}
+  return out;
 }
-function sample(x,y){const r=3,d=wx.getImageData(Math.max(0,Math.round(x)-r),Math.max(0,Math.round(y)-r),r*2+1,r*2+1).data;let R=0,G=0,B=0,n=0;for(let i=0;i<d.length;i+=4){R+=d[i];G+=d[i+1];B+=d[i+2];n++}return{r:R/n,g:G/n,b:B/n}}
+function find(p,R,c,wide,full,Ry){Ry=Ry||R;
+  const x0=Math.max(0,Math.floor(p.x-R)),y0_=Math.max(0,Math.floor(p.y-Ry)),x1=Math.min(pw,Math.ceil(p.x+R)),y1=Math.min(ph,Math.ceil(p.y+Ry)),w=x1-x0,h=y1-y0_;
+  if(w<2||h<2)return null;let best=null,bs=0;
+  for(const b of blobs(x0,y0_,w,h,c,wide)){
+    if(c.n&&(b.n>c.n*5+12||(b.edge&&!full)))continue;           // trop gros (disque, maillot…) ou coupé par la zone de recherche
+    const dd=Math.hypot((b.x-p.x)*1.8/R,(b.y-p.y)/Ry),                // la barre monte et descend : on pénalise surtout les écarts horizontaux
+      size=c.n?Math.exp(-Math.abs(Math.log(b.n/c.n))):Math.sqrt(b.n),sc=size*Math.exp(-3*dd*dd);
+    if(sc>bs){bs=sc;best=b}}
+  return best;
+}
+/* au toucher : on cherche autour du doigt une petite tache colorée entière (la gommette),
+   en écartant ce qui déborde de la zone (le disque lui-même, coloré lui aussi) */
+function grabMarker(x,y){
+  const R=Math.round(Math.max(pw,ph)*0.07),x0=Math.max(0,Math.round(x-R)),y0_=Math.max(0,Math.round(y-R)),w=Math.min(pw,Math.round(x+R))-x0,h=Math.min(ph,Math.round(y+R))-y0_;
+  if(w<4||h<4)return null;const d=wx.getImageData(x0,y0_,w,h).data,r0=Math.max(5,R*0.4),bins=new Map();
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){if(Math.hypot(x0+i-x,y0_+j-y)>r0)continue;const k=(j*w+i)*4,[hh,ss,vv]=hsv(d[k],d[k+1],d[k+2]);if(ss<0.3||vv<0.15)continue;
+    const bk=Math.round(hh/15)%24,e=bins.get(bk)||{n:0,hs:0,hc:0,s:0,v:0};e.n++;e.hs+=Math.sin(hh*Math.PI/180);e.hc+=Math.cos(hh*Math.PI/180);e.s+=ss;e.v+=vv;bins.set(bk,e)}
+  let best=null,bs=0;
+  for(const e of [...bins.values()].sort((a,b)=>b.n-a.n).slice(0,6)){if(e.n<2)continue;
+    const c=mkCol((Math.atan2(e.hs,e.hc)*180/Math.PI+360)%360,e.s/e.n,e.v/e.n);
+    for(const b of blobs(x0,y0_,w,h,c)){if(b.edge||b.n<5||b.n>w*h*0.12)continue;const dd=Math.hypot(b.x-x,b.y-y)/R,sc=Math.sqrt(b.n)*b.s*b.v*b.v*Math.exp(-2*dd*dd);if(sc>bs){bs=sc;best=b}}}
+  return best?{p:{x:best.x,y:best.y},c:mkCol(best.h,best.s,best.v,best.n)}:null;
+}
+/* avant le toucher : repérage automatique des gommettes fluo (rose ou verte) visibles */
+let cands=[],candN=0;
+function scanCands(){
+  const out=[];for(const h of [325,110])for(const b of blobs(0,0,pw,ph,mkCol(h,0.8,0.8),true))if(!b.edge&&b.n>=5&&b.n<=pw*ph*0.01&&b.s>0.3)out.push(b);
+  const had=cands.length>0;cands=out.sort((a,b)=>b.n*b.s-a.n*a.s).slice(0,4);if(had!==(cands.length>0))banner();
+}
+function track(t){
+  const dt=Math.min(0.25,Math.max(0,t-lastSeen)),pred={x:prev.x+pvel.x*dt,y:prev.y+pvel.y*dt},R=Math.max(14,Math.round(Math.max(pw,ph)*0.05));
+  let m=find(pred,R,tcol)||find(pred,R,tcol,true)||find(pred,R*2.5,tcol);   // flou de bougé : 2e passage plus tolérant, tout près de la position prévue
+  if(!m)m=find(prev,R*1.5,tcol,false,false,ph);                                // perdu : on cherche dans la bande verticale de la barre
+  if(!m&&t-lastSeen>0.4)m=find({x:pw/2,y:ph/2},Math.max(pw,ph),tcol,false,true);
+  if(m){if(dt>0&&dt<0.15){const vx=(m.x-prev.x)/dt,vy=(m.y-prev.y)/dt;pvel={x:pvel.x*.4+vx*.6,y:pvel.y*.4+vy*.6}}else pvel={x:0,y:0};
+    if(m.n>tcol.n*0.5&&m.n<tcol.n*2){const a=0.03,hh=Math.atan2((1-a)*Math.sin(tcol.h*Math.PI/180)+a*Math.sin(m.h*Math.PI/180),(1-a)*Math.cos(tcol.h*Math.PI/180)+a*Math.cos(m.h*Math.PI/180))*180/Math.PI;
+      tcol=mkCol((hh+360)%360,tcol.s*(1-a)+m.s*a,tcol.v*(1-a)+m.v*a,tcol.n*(1-a)+m.n*a)}
+    prev={x:m.x,y:m.y}}
+  return m;
+}
 function tick(t){
   if(demo)drawDemo(t-demoT0);
   wx.drawImage(src,0,0,pw,ph);
+  if(phase==='marker'&&++candN%6===0)scanCands();
   if(phase==='track'&&t>lastT){
-    lastT=t;const R=Math.max(16,Math.round(Math.max(pw,ph)*0.06)),tol2=S.tol*S.tol;
-    let m=find(prev,R,tcol,tol2)||find(prev,R*3,tcol,tol2);
-    if(!m&&t-lastSeen>0.5)m=find({x:pw/2,y:ph/2},Math.max(pw,ph),tcol,tol2);
-    if(m){prev={x:m.x,y:m.y};tcol={r:tcol.r*.92+m.r*.08,g:tcol.g*.92+m.g*.08,b:tcol.b*.92+m.b*.08};lastSeen=t;if(lost){lost=false;banner()}
+    lastT=t;const m=track(t);
+    if(m){lastSeen=t;if(lost){lost=false;banner()}
       trail.push({x:m.x,y:m.y,t});onSample(t,(y0-m.y)*mpp)}
     else if(!lost&&t-lastSeen>0.25){lost=true;banner()}
     while(trail.length&&t-trail[0].t>2.5)trail.shift();
@@ -524,6 +574,7 @@ function drawOv(){
   const d=devicePixelRatio||1,r=rect();ox.setTransform(d,0,0,d,0,0);ox.clearRect(0,0,ov.width,ov.height);
   const P=p=>[r.x+p.x*r.k,r.y+p.y*r.k];ox.lineCap='round';ox.lineJoin='round';
   if(trail.length>1){ox.lineWidth=4;for(let i=1;i<trail.length;i++){const[a,b]=P(trail[i-1]),[c,e]=P(trail[i]);ox.strokeStyle=`rgba(255,75,62,${0.15+0.85*i/trail.length})`;ox.beginPath();ox.moveTo(a,b);ox.lineTo(c,e);ox.stroke()}}
+  if(phase==='marker'){ox.setLineDash([5,5]);ox.lineWidth=3;ox.strokeStyle='#ff3d9a';for(const c of cands){const[x,y]=P(c);ox.beginPath();ox.arc(x,y,20,0,7);ox.stroke()}ox.setLineDash([])}
   if(prev&&phase!=='marker'){const[x,y]=P(prev);ox.lineWidth=3;ox.strokeStyle=lost?'#ffb020':'#fff';ox.beginPath();ox.arc(x,y,16,0,7);ox.stroke()}
   for(const p of [pTop,pBot])if(p){const[x,y]=P(p);ox.fillStyle='#2e5cff';ox.strokeStyle='#fff';ox.lineWidth=2;ox.beginPath();ox.arc(x,y,8,0,7);ox.fill();ox.stroke()}
   if(pTop&&pBot&&phase!=='track'){const[a,b]=P(pTop),[c,e]=P(pBot);ox.setLineDash([6,6]);ox.strokeStyle='#fff';ox.beginPath();ox.moveTo(a,b);ox.lineTo(c,e);ox.stroke();ox.setLineDash([])}
@@ -534,7 +585,8 @@ stage.addEventListener('pointerdown',e=>{
 });
 function calTap(x,y){
   if(!running||phase==='track'||x<0||y<0||x>pw||y>ph)return;
-  if(phase==='marker'){tcol=sample(x,y);prev={x,y};phase='top'}
+  if(phase==='marker'){const Rc=Math.max(pw,ph)*0.12,cc=cands.map(c=>[c,Math.hypot(c.x-x,c.y-y)]).filter(a=>a[1]<Rc).sort((a,b)=>a[1]-b[1])[0];
+    const g=cc?{p:{x:cc[0].x,y:cc[0].y},c:mkCol(cc[0].h,cc[0].s,cc[0].v,cc[0].n)}:grabMarker(x,y);if(!g){calMsg('Pas de couleur vive ici : touche bien la gommette (rose ou verte fluo).');return}tcol=g.c;prev=g.p;phase='top'}
   else if(phase==='top'){pTop={x,y};phase='bottom'}
   else{pBot={x,y};const dd=Math.hypot(pTop.x-x,pTop.y-y);if(dd<8){pTop=pBot=null;phase='top'}else{mpp=(S.diam/100)/dd;y0=prev.y;lastSeen=performance.now()/1000;phase='track';T=[];Y=[];if(S.beep)beep(660,0.1)}}
   banner();
@@ -844,7 +896,7 @@ function lkHang(){try{LK.call&&LK.call.close()}catch(e){}LK.call=null}
 function lkTick(t){
   if(!LK.ok)return;if(t<LK.last)LK.last=0;if(t-LK.last<0.066)return;LK.last=t;
   const N=p=>p?[+(p.x/pw).toFixed(4),+(p.y/ph).toFixed(4)]:null;
-  lkSend({t:'s',v:+vNow.toFixed(3),ph:phase,lost,m:phase==='marker'?null:N(prev),a:N(pTop),b:N(pBot),n:reps.length});
+  lkSend({t:'s',v:+vNow.toFixed(3),ph:phase,lost,m:phase==='marker'?null:N(prev),a:N(pTop),b:N(pBot),n:reps.length,c:phase==='marker'?cands.map(N):null});
 }
 function lkCmd(d){
   if(!d||typeof d!=='object')return;
@@ -896,7 +948,7 @@ function rxPill(){const s=RX.s,p=$('rxPill');
   if(RX.ended){p.className='pill';p.textContent='Série terminée';return}
   if(!s){p.className='pill';p.textContent='Téléphone à l\'accueil';return}
   p.className='pill'+(s.ph==='track'?(s.lost?' lost':' on'):'');p.textContent=s.ph!=='track'?'Calibrage':s.lost?'Marqueur perdu':'Suivi actif'}
-function rxBanner(){const b=$('rxBanner'),s=RX.s,m={marker:'Clique sur la gommette dans l\'image',top:'Clique sur le bord haut du disque',bottom:'Clique sur le bord bas du disque'};
+function rxBanner(){const b=$('rxBanner'),s=RX.s,m={marker:s&&s.c&&s.c.length?'Clique sur la gommette entourée en pointillés':'Clique sur la gommette dans l\'image',top:'Clique sur le bord haut du disque',bottom:'Clique sur le bord bas du disque'};
   const t=!RX.ended&&s&&m[s.ph];b.hidden=!t;if(t)b.textContent=t}
 function rxReset(){RX.reps=[];RX.best=0;RX.trail=[];RX.ended=false;$('rxChips').innerHTML='';$('rxV').textContent='–';$('rxV').style.color='';$('rxSub').textContent='m/s · vitesse moyenne de la dernière rép.';
   $('rxSum').hidden=true;$('rxChips').hidden=false;$('rxStop').hidden=true;rxLoss()}
@@ -943,11 +995,13 @@ function rxLoop(){RX.raf=requestAnimationFrame(rxLoop);if($('rx').hidden||$('rxL
   const d=devicePixelRatio||1,W=rxSt.clientWidth,H=rxSt.clientHeight;if(rxo.width!==Math.round(W*d)||rxo.height!==Math.round(H*d)){rxo.width=Math.round(W*d);rxo.height=Math.round(H*d)}
   const g=rxg;g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);const s=RX.s;if(!s)return;const r=rxRect(),P=p=>[r.x+p[0]*r.w,r.y+p[1]*r.h];g.lineCap='round';
   const tr=RX.trail;if(tr.length>1){g.lineWidth=5;for(let i=1;i<tr.length;i++){g.strokeStyle=`rgba(255,75,62,${0.15+0.85*i/tr.length})`;g.beginPath();g.moveTo(...P([tr[i-1].x,tr[i-1].y]));g.lineTo(...P([tr[i].x,tr[i].y]));g.stroke()}}
+  if(s.c){g.setLineDash([5,5]);g.lineWidth=3;g.strokeStyle='#ff3d9a';for(const c of s.c){const[x,y]=P(c);g.beginPath();g.arc(x,y,22,0,7);g.stroke()}g.setLineDash([])}
   if(s.m){const[x,y]=P(s.m);g.lineWidth=3;g.strokeStyle=s.lost?'#ffb020':'#fff';g.beginPath();g.arc(x,y,18,0,7);g.stroke()}
   for(const p of [s.a,s.b])if(p){const[x,y]=P(p);g.fillStyle='#2e5cff';g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(x,y,9,0,7);g.fill();g.stroke()}
   if(s.a&&s.b&&s.ph!=='track'){g.setLineDash([6,6]);g.strokeStyle='#fff';g.beginPath();g.moveTo(...P(s.a));g.lineTo(...P(s.b));g.stroke();g.setLineDash([])}
 }
 
+if(location.hash==='#debug')window.__vb=()=>({tr:trail.slice(),T:T.slice(),Y:Y.slice(),mpp,tcol,prev,pTop,pBot,pw,ph});
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!inFrame)navigator.serviceWorker.register('sw.js').catch(()=>{});
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&running&&!wake){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
 }
