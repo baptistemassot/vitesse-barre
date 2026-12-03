@@ -63,6 +63,8 @@ input[type=range]{width:100%;accent-color:var(--pink);height:40px}
 .err{background:#3a1420;border:1.5px solid var(--red);border-radius:14px;padding:14px;font-size:15px}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 150px}
 .guide ol{margin:0;padding-left:20px}.guide li{margin:6px 0}
+.fvcta{justify-content:space-between;text-align:left;min-height:72px;padding:12px 18px;border-color:var(--pink);background:linear-gradient(90deg,#ff3d9a22,var(--night2))}
+.fvcta>span:first-child{display:grid;gap:2px}.fvcta b{font-size:17px}.fvcta>span:last-child{font-size:28px;color:var(--pink)}
 </style>
 <section class="screen" id="home">
   <header class="hero">
@@ -100,6 +102,7 @@ input[type=range]{width:100%;accent-color:var(--pink);height:40px}
     </div>
     <button class="pri" id="bStart">Démarrer la caméra</button>
     <div class="row"><button id="bDemo">Voir la démo</button><button id="bHist">Historique</button></div>
+    <button id="bFvp" class="fvcta"><span><b>Profil force-vitesse en saut</b><span class="small mut">Squat jumps chargés · méthode Samozino / JB Morin</span></span><span aria-hidden="true">›</span></button>
     <div class="card guide"><h2>Bien installer</h2><ol>
       <li>Téléphone fixe, <b>de profil</b>, perpendiculaire à la barre, à hauteur du disque, à 2 ou 3 m.</li>
       <li>Gommette rose ou verte fluo, environ 3 cm, au centre du disque.</li>
@@ -203,6 +206,78 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:10px 5px;
     <div class="card"><h2>Séries</h2><div class="scroll"><table><thead><tr><th>Date</th><th>Exercice</th><th>Charge</th><th>Rép.</th><th>Meilleure</th><th>Perte</th><th></th></tr></thead><tbody id="hb"></tbody></table></div></div>
   </div>
 </section>
+<!-- ================= PROFIL FORCE-VITESSE (SAUT) ================= -->
+<style>
+.fvhead{background:linear-gradient(135deg,var(--blue),#7a2cff 140%)}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:42px;background:transparent;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--night)}
+.load{border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:10px;background:var(--night)}
+.loadh{display:flex;align-items:center;gap:10px}.loadh label{flex:1}.loadh .best{font:700 22px/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.trials{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.trial{display:grid;gap:4px}.trial input{text-align:center}
+.trial button{min-height:36px;font-size:13px;padding:0 6px;border-radius:10px}
+.xbtn{min-height:40px;min-width:40px;padding:0;border-radius:10px;font-size:20px}
+.verdict{border-radius:16px;padding:16px;display:grid;gap:4px}
+.verdict b{font:800 clamp(28px,7vw,40px)/1.05 "Barlow Condensed",sans-serif}
+.gauge{position:relative;height:16px;border-radius:16px;background:linear-gradient(90deg,#ff4b3e 0%,#ffb020 25%,#2fd27a 42%,#2fd27a 58%,#ffb020 75%,#ff4b3e 100%);margin:8px 0 4px}
+.gauge i{position:absolute;top:-6px;width:6px;height:28px;border-radius:4px;background:#fff;box-shadow:0 0 0 2px var(--night);transform:translateX(-3px)}
+.gl{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.kp4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kp4 div{background:var(--night);border:1px solid var(--line);border-radius:14px;padding:12px}.kp4 b{display:block;font:800 clamp(28px,7vw,38px)/1 "Barlow Condensed",sans-serif;white-space:nowrap}.kp4 span{font-size:13px;color:var(--mut)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mut)}.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
+</style>
+<section class="screen" id="fvp" hidden>
+  <header class="sumhead fvhead"><div style="max-width:620px;margin:0 auto"><button id="bFBack" style="background:#ffffff22;border-color:transparent;margin-bottom:14px">‹ Accueil</button><h1>Profil force-vitesse</h1><p style="margin:8px 0 0;color:#e8e3ff">Squat jumps chargés, méthode de Samozino (fichier de JB Morin). Hauteurs mesurées avec My Jump ou directement ici sur une vidéo au ralenti.</p></div></header>
+  <div class="home">
+    <div class="card"><h2>Athlète</h2>
+      <label class="lab">Nom<input type="text" id="fvName" style="min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--night);padding:0 12px;width:100%" autocomplete="off"></label>
+      <div class="two"><label class="lab">Masse corporelle (kg)<input type="number" id="fvMass" inputmode="decimal" step="0.1"></label><label class="lab">Longueur membre inf. (cm)<input type="number" id="fvLL" inputmode="decimal" step="0.5"></label></div>
+      <div class="two"><label class="lab">Hauteur initiale à 90° (cm)<input type="number" id="fvHi" inputmode="decimal" step="0.5"></label><div class="lab">Distance de poussée Hpo<b id="fvHpo" style="font:700 28px/48px 'Barlow Condensed',sans-serif">–</b></div></div>
+      <p class="small mut" style="margin:0">Longueur : du grand trochanter à la pointe du pied, allongé, cheville en extension maximale. Hauteur initiale : du grand trochanter au sol, en position de départ (genoux à 90°).</p>
+    </div>
+    <div class="card"><h2>Sauts</h2>
+      <div class="row" style="align-items:center"><span class="small mut" style="flex:0 1 auto">Je saisis</span><div class="seg" id="fvMode"><button type="button" data-m="h">Hauteur (cm)</button><button type="button" data-m="t">Temps de vol (ms)</button></div></div>
+      <div id="fvLoads" style="display:grid;gap:10px"></div>
+      <div class="row"><button id="fvAdd">+ Ajouter une charge</button><button id="fvEx">Charger l'exemple JB Morin</button></div>
+      <p class="small mut" style="margin:0">Le meilleur essai de chaque charge est retenu. Il faut au moins 2 charges, idéalement 4 à 5, de 0 à environ 80 % de la masse corporelle.</p>
+    </div>
+    <div class="card" id="fvRes"><h2>Résultat</h2><div id="fvOut"></div></div>
+    <div class="row"><button class="pri" id="fvSave">Enregistrer le test</button><button id="fvCopy">Copier le bilan</button></div>
+    <p class="small" id="fvMsg" aria-live="polite" style="margin:0"></p>
+    <textarea id="fvBox" hidden readonly style="width:100%;height:150px;background:var(--night2);color:var(--ink);border-radius:12px;border:1px solid var(--line);font:13px monospace"></textarea>
+    <div class="card"><h2>Tests enregistrés</h2><div class="scroll"><table><thead><tr><th>Date</th><th>Athlète</th><th>F0</th><th>V0</th><th>Pmax</th><th>Profil</th><th></th></tr></thead><tbody id="fvHist"></tbody></table></div></div>
+    <div class="card guide"><h2>Protocole</h2><ol>
+      <li><b>Mesures</b> : masse corporelle, longueur du membre inférieur, hauteur initiale en position de départ (genoux à 90°, vérifie l'angle au goniomètre ou avec un repère : banc ou élastique sous les fesses).</li>
+      <li><b>Échauffement</b> : 10 min, puis quelques squat jumps à vide sous-maximaux.</li>
+      <li><b>Squat jump</b> : départ statique à la hauteur initiale, tenue de 2 s, puis poussée maximale <b>sans contre-mouvement</b>. À vide mains sur les hanches, en charge barre sur les épaules (ou barre de 0 kg en bois). Réception jambes tendues, pointes de pieds, comme au décollage.</li>
+      <li><b>Charges</b> : 0 kg, puis 4 charges croissantes environ (par exemple +20, +40, +60, +80 % de la masse corporelle), jusqu'à une hauteur d'environ 10 cm. 2 à 3 essais par charge, 2 min de récupération.</li>
+      <li><b>Mesure</b> : My Jump, ou bouton « Vidéo » ici. Filme de face ou de profil, pieds visibles, au ralenti 240 images/s. Décollage = première image où les deux pieds ont quitté le sol ; atterrissage = première image où un pied retouche le sol.</li>
+      <li><b>Essai non valide</b> si contre-mouvement, réception jambes fléchies ou décollage avant les deux pieds.</li></ol>
+      <p class="small mut" style="margin:0">Calculs (Samozino et al. 2008, 2012, 2014) : F = m·g·(h/Hpo + 1), V = √(g·h/2). F0, V0 et Pmax viennent de la régression linéaire F-V. Le profil optimal est calculé pour un saut vertical (90°). Repères de déséquilibre d'après Jiménez-Reyes et al. 2017.</p></div>
+  </div>
+</section>
+
+<!-- ================= OUTIL VIDÉO SAUT ================= -->
+<style>
+#jv{position:fixed;inset:0;background:#050a1c;z-index:6;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 12px);gap:10px}
+#jvVid{width:100%;height:100%;object-fit:contain;background:#000;border-radius:12px;min-height:0}
+.jvbar{display:grid;gap:8px}
+.jvbar .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.jvbar .steps button{min-height:44px;padding:0;font-variant-numeric:tabular-nums}
+#jvT{font:800 24px/1 "Barlow Condensed",sans-serif;text-align:center}
+</style>
+<div id="jv" hidden role="dialog" aria-label="Mesure du temps de vol">
+  <div class="row" style="align-items:center"><button id="jvClose" style="flex:0 0 auto">Annuler</button><label class="pri" style="display:inline-flex;align-items:center;justify-content:center;border-radius:14px;min-height:48px;cursor:pointer;flex:1">Choisir la vidéo du saut<input type="file" id="jvFile" accept="video/*" hidden></label></div>
+  <video id="jvVid" playsinline muted preload="auto"></video>
+  <div class="jvbar">
+    <div class="two"><label class="lab">Images/s du fichier<input type="number" id="jvFps" value="240" min="24" max="1000"></label><label class="lab">Ralenti dans le fichier (×)<input type="number" id="jvSlow" value="1" min="1" max="32" step="1"></label></div>
+    <input type="range" id="jvScrub" min="0" max="1" step="0.0001" value="0" aria-label="Position">
+    <div class="steps"><button data-s="-10">−10</button><button data-s="-1">−1 image</button><button data-s="1">+1 image</button><button data-s="10">+10</button></div>
+    <div class="two"><button id="jvA">Décollage ici</button><button id="jvB">Atterrissage ici</button></div>
+    <div id="jvT">–</div>
+    <button class="pri" id="jvUse" disabled>Utiliser cette mesure</button>
+  </div>
+</div>
 <span id="probe" hidden></span>
 
 <script>
@@ -440,6 +515,103 @@ function drawLV(){
   g.fillStyle='#ff3d9a';pts.forEach(p=>{g.beginPath();g.arc(fx(p.x),fy(p.y),5.5,0,7);g.fill()});
   out.innerHTML=sl<0?`<p style="margin:0">1RM estimé : <b>${fmt(rm,1)} kg</b> · R² ${fmt(r2)}</p><p class="small mut" style="margin:4px 0 0">1,0 m/s : ${fmt(ld(1),1)} kg · 0,75 m/s : ${fmt(ld(.75),1)} kg · 0,5 m/s : ${fmt(ld(.5),1)} kg</p>`:'<p class="bad" style="margin:0">La vitesse ne baisse pas avec la charge : vérifie les séries.</p>';
 }
+
+/* ---------- profil force-vitesse en saut (Samozino / JB Morin) ---------- */
+const G=9.81;
+function fvCompute(mass,hpo,rows){
+  const pts=rows.filter(r=>r.h>0).map(r=>{const m=mass+r.add,F=m*G*(r.h/hpo+1),V=Math.sqrt(G*r.h/2);return{add:r.add,h:r.h,F,V,P:F*V}});
+  if(pts.length<2||new Set(pts.map(p=>p.add)).size<2||!(mass>0)||!(hpo>0))return{pts};
+  const n=pts.length,mv=pts.reduce((s,p)=>s+p.V,0)/n,mf=pts.reduce((s,p)=>s+p.F,0)/n;let sxy=0,sxx=0,syy=0;
+  pts.forEach(p=>{sxy+=(p.V-mv)*(p.F-mf);sxx+=(p.V-mv)**2;syy+=(p.F-mf)**2});
+  const slope=sxy/sxx,F0=mf-slope*mv,r2=sxy*sxy/(sxx*syy),V0=-F0/slope,Pmax=F0*V0/4,Pkg=Pmax/mass,Skg=slope/mass;
+  const opt=a=>{const gs=G*Math.sin(a*Math.PI/180),P=Pkg,h=hpo;
+    const X=Math.cbrt(-(gs**6)*h**6-18*gs**3*h**5*P**2-54*h**4*P**4+6*Math.sqrt(3)*Math.sqrt(2*gs**3*h**9*P**6+27*h**8*P**8));
+    const S=-(gs**2/(3*P))-(-(gs**4)*h**4-12*gs*h**3*P**2)/(3*h**2*P*X)+X/(3*h**2*P),F0o=2*Math.sqrt(-P*S);return{S,ratio:Skg/S,F0o,V0o:4*P/F0o}};
+  return{ok:slope<0,pts,slope,F0,r2,V0,Pmax,Pkg,Skg,F0kg:F0/mass,o90:opt(90),o30:opt(30)};
+}
+const fvCat=r=>r<0.6?['Déficit de force important','bad','Priorité au travail de force lourde (charges élevées, vitesses lentes) pour redresser le profil.']
+  :r<0.9?['Déficit de force léger','warn','Accentue le travail de force (charges lourdes à modérées) tout en gardant de la puissance.']
+  :r<=1.1?['Profil équilibré','ok','Profil proche de l\'optimal : développe la puissance de façon globale, sur tout le spectre force-vitesse.']
+  :r<=1.4?['Déficit de vitesse léger','warn','Accentue le travail de vitesse (sauts à vide ou allégés, pliométrie, charges légères rapides).']
+  :['Déficit de vitesse important','bad','Priorité au travail de vitesse : sauts assistés ou à vide, pliométrie, mouvements balistiques très rapides.'];
+const FV0={name:'',mass:'',ll:'',hi:'',mode:'h',loads:[{add:0,t:['','','']},{add:'',t:['','','']}]};
+let FV=Object.assign({},FV0,LS.get('fvDraft',{}));let fvRes=null;
+const num=v=>parseFloat(String(v).replace(',','.'));
+const toH=v=>{const x=num(v);if(!(x>0))return NaN;return FV.mode==='h'?x/100:G*(x/1000)**2/8};
+const fvSaveDraft=()=>LS.set('fvDraft',FV);
+function fvRenderInputs(){
+  $('fvName').value=FV.name;$('fvMass').value=FV.mass;$('fvLL').value=FV.ll;$('fvHi').value=FV.hi;
+  $('fvMode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===FV.mode));
+  const u=FV.mode==='h'?'cm':'ms',m=num(FV.mass);
+  $('fvLoads').innerHTML=FV.loads.map((L,i)=>`<div class="load" data-i="${i}"><div class="loadh"><label class="lab">Charge ajoutée (kg)${m>0&&num(L.add)>=0?` · ${fmt(num(L.add)/m*100,0)} % masse`:''}<input type="number" inputmode="decimal" step="0.5" data-k="add" value="${esc(L.add)}"></label><span class="best" data-best></span><button class="xbtn" data-del aria-label="Supprimer cette charge">×</button></div>
+    <div class="trials">${L.t.map((v,j)=>`<div class="trial"><input type="number" inputmode="decimal" step="0.1" data-k="t" data-j="${j}" value="${esc(v)}" placeholder="Essai ${j+1} (${u})" aria-label="Essai ${j+1} en ${u}"><button type="button" data-vid="${j}">Vidéo</button></div>`).join('')}</div></div>`).join('');
+  fvCalc();
+}
+function fvCalc(){
+  const ll=num(FV.ll),hi=num(FV.hi),hpo=(ll-hi)/100,mass=num(FV.mass);
+  $('fvHpo').textContent=hpo>0?fmt(hpo*100,1)+' cm':'–';
+  const rows=FV.loads.map(L=>({add:num(L.add),h:Math.max(0,...L.t.map(toH).filter(Number.isFinite))})).filter(r=>Number.isFinite(r.add)&&r.h>0);
+  document.querySelectorAll('#fvLoads .load').forEach(el=>{const L=FV.loads[+el.dataset.i],h=Math.max(-1,...L.t.map(toH).filter(Number.isFinite));el.querySelector('[data-best]').textContent=h>0?fmt(h*100,1)+' cm':''});
+  fvRes=hpo>0&&mass>0?fvCompute(mass,hpo,rows):null;fvRes&&(fvRes.hpo=hpo,fvRes.mass=mass);
+  const out=$('fvOut');
+  if(!(mass>0)||!(hpo>0)){out.innerHTML='<p class="mut" style="margin:0">Renseigne la masse, la longueur du membre inférieur et la hauteur initiale.</p>';return}
+  if(!fvRes.ok){out.innerHTML=`<p class="mut" style="margin:0">${fvRes.pts.length<2?'Saisis au moins 2 charges différentes avec une hauteur.':'La hauteur doit diminuer quand la charge augmente : vérifie les essais.'}</p>`;return}
+  const r=fvRes,o=r.o90,c=fvCat(o.ratio),pct=Math.max(0,Math.min(100,(o.ratio-0.2)/1.6*100));
+  out.innerHTML=`<div class="verdict" style="background:${c[1]==='ok'?'#2fd27a1f':c[1]==='warn'?'#ffb0201f':'#ff4b3e1f'}"><span class="small mut">Profil à ${fmt(o.ratio*100,0)} % de l'optimal · déséquilibre ${fmt(Math.abs(1-o.ratio)*100,0)} %</span><b class="${c[1]}">${c[0]}</b><span class="small">${c[2]}</span>
+    <div class="gauge"><i style="left:${pct}%"></i></div><div class="gl"><span>Déficit force</span><span>Optimal</span><span>Déficit vitesse</span></div></div>
+    <div class="kp4" style="margin-top:12px"><div><span>F0</span><b>${fmt(r.F0kg,1)}</b><span>N/kg · ${fmt(r.F0,0)} N</span></div><div><span>V0</span><b>${fmt(r.V0,2)}</b><span>m/s</span></div><div><span>Pmax</span><b>${fmt(r.Pkg,1)}</b><span>W/kg · ${fmt(r.Pmax,0)} W</span></div><div><span>Pente Sfv</span><b>${fmt(r.Skg,2)}</b><span>N·s/m/kg · optimal ${fmt(o.S,2)}</span></div></div>
+    <div class="fig" style="margin-top:12px"><canvas id="fvCv"></canvas></div>
+    <div class="legend"><span><i style="background:#ff3d9a"></i>Profil mesuré</span><span><i style="background:#fff;opacity:.7"></i>Profil optimal (même Pmax)</span></div>
+    <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Charge</th><th>Hauteur</th><th>F (N)</th><th>V (m/s)</th><th>P (W)</th></tr></thead><tbody>${r.pts.map(p=>`<tr><td>+${fmt(p.add,1)} kg</td><td>${fmt(p.h*100,1)} cm</td><td>${fmt(p.F,0)}</td><td>${fmt(p.V,2)}</td><td>${fmt(p.P,0)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="small ${r.r2<0.95?'warn':'mut'}" style="margin:8px 0 0">r² = ${fmt(r.r2,3)}${r.r2<0.95?' : relation peu linéaire, vérifie les essais ou refais une charge.':''} · Profil pour un départ à 30° (hors saut vertical) : ${fmt(r.o30.ratio*100,0)} % de l'optimal.</p>`;
+  drawFv();
+}
+function drawFv(){
+  const c=$('fvCv');if(!c||!fvRes||!fvRes.ok)return;const b=c.getBoundingClientRect(),d=devicePixelRatio||1;c.width=b.width*d;c.height=b.height*d;const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);const w=b.width,h=b.height,r=fvRes,o=r.o90;
+  const vmax=Math.max(r.V0,o.V0o)*1.08,fmax=Math.max(r.F0kg,o.F0o)*1.08,L=40,R=12,T=10,B=28,fx=v=>L+v/vmax*(w-L-R),fy=f=>T+(1-f/fmax)*(h-T-B);
+  g.font='12px Inter,sans-serif';g.strokeStyle='#2a3a74';g.fillStyle='#a9b3d6';g.lineWidth=1;g.textAlign='right';
+  const fs=fmax>60?20:10;for(let f=0;f<=fmax;f+=fs){g.beginPath();g.moveTo(L,fy(f));g.lineTo(w-R,fy(f));g.stroke();g.fillText(f,L-6,fy(f)+4)}
+  g.textAlign='center';for(let v=0;v<=vmax;v+=0.5)g.fillText(fmt(v,1),fx(v),h-10);
+  g.fillText('m/s',w-R-12,h-10);g.textAlign='left';g.fillText('N/kg',L+4,T+10);
+  g.setLineDash([7,6]);g.strokeStyle='rgba(255,255,255,.75)';g.lineWidth=2;g.beginPath();g.moveTo(fx(0),fy(o.F0o));g.lineTo(fx(o.V0o),fy(0));g.stroke();g.setLineDash([]);
+  g.strokeStyle='#ff3d9a';g.lineWidth=3;g.beginPath();g.moveTo(fx(0),fy(r.F0kg));g.lineTo(fx(r.V0),fy(0));g.stroke();
+  r.pts.forEach(p=>{g.fillStyle='#ff3d9a';g.strokeStyle='#0c1638';g.lineWidth=2;g.beginPath();g.arc(fx(p.V),fy(p.F/r.mass),6,0,7);g.fill();g.stroke()});
+}
+const fvTxt=()=>{const r=fvRes,o=r.o90;return [`Profil force-vitesse en saut · ${FV.name||'athlète'} · ${today()}`,`Masse ${fmt(r.mass,1)} kg · Hpo ${fmt(r.hpo*100,1)} cm`,...r.pts.map(p=>`+${fmt(p.add,1)} kg : ${fmt(p.h*100,1)} cm · F ${fmt(p.F,0)} N · V ${fmt(p.V,2)} m/s`),`F0 ${fmt(r.F0kg,1)} N/kg · V0 ${fmt(r.V0,2)} m/s · Pmax ${fmt(r.Pkg,1)} W/kg · r² ${fmt(r.r2,3)}`,`Sfv ${fmt(r.Skg,2)} · Sfv opt ${fmt(o.S,2)} N·s/m/kg · ${fmt(o.ratio*100,0)} % de l'optimal : ${fvCat(o.ratio)[0]}`].join('\n')};
+function fvRenderHist(){const H=LS.get('fvHist',[]);$('fvHist').innerHTML=H.length?H.map((t,i)=>`<tr><td>${esc(t.d)}</td><td>${esc(t.name||'–')}</td><td>${fmt(+t.F0kg,1)}</td><td>${fmt(+t.V0,2)}</td><td>${fmt(+t.Pkg,1)}</td><td class="${fvCat(+t.ratio)[1]}">${fmt(t.ratio*100,0)} %</td><td><button class="del" data-i="${i}">Suppr.</button></td></tr>`).join(''):'<tr><td colspan="7" class="mut">Aucun test enregistré.</td></tr>'}
+$('bFvp').onclick=()=>{screen('fvp');fvRenderInputs();fvRenderHist()};$('bFBack').onclick=()=>screen('home');
+for(const k of ['Name','Mass','LL','Hi'])$('fv'+k).oninput=()=>{FV[k.toLowerCase()]=$('fv'+k).value;fvSaveDraft();k==='Mass'?fvRenderKeep():fvCalc()};
+function fvRenderKeep(){const a=document.activeElement&&document.activeElement.id;fvRenderInputs();if(a)$(a).focus()}
+$('fvMode').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.m===FV.mode)return;FV.mode=b.dataset.m;FV.loads.forEach(L=>L.t=L.t.map(v=>{const x=num(v);if(!(x>0))return v;return FV.mode==='t'?(Math.sqrt(8*(x/100)/G)*1000).toFixed(0):(G*(x/1000)**2/8*100).toFixed(1)}));fvSaveDraft();fvRenderInputs()};
+$('fvLoads').addEventListener('input',e=>{const el=e.target.closest('.load'),k=e.target.dataset.k;if(!el||!k)return;const L=FV.loads[+el.dataset.i];if(k==='add')L.add=e.target.value;else L.t[+e.target.dataset.j]=e.target.value;fvSaveDraft();fvCalc()});
+$('fvLoads').addEventListener('click',e=>{const el=e.target.closest('.load');if(!el)return;const i=+el.dataset.i;
+  if(e.target.closest('[data-del]')){FV.loads.splice(i,1);if(!FV.loads.length)FV.loads.push({add:0,t:['','','']});fvSaveDraft();fvRenderInputs()}
+  const v=e.target.closest('[data-vid]');if(v)jvOpen(i,+v.dataset.vid)});
+$('fvAdd').onclick=()=>{const m=num(FV.mass),last=FV.loads.length?num(FV.loads[FV.loads.length-1].add):0;FV.loads.push({add:m>0&&Number.isFinite(last)?String(Math.round((last+0.2*m)*2)/2):'',t:['','','']});fvSaveDraft();fvRenderInputs()};
+$('fvEx').onclick=()=>{FV={name:'Exemple JB Morin (Florent)',mass:'70',ll:'110',hi:'82',mode:'h',loads:[{add:0,t:['27.57','25.67','']},{add:20,t:['19.17','17.59','']},{add:40,t:['12.26','13.25','']},{add:50,t:['','11.3','']}]};fvSaveDraft();fvRenderInputs();$('fvMsg').textContent='Exemple du fichier de JB Morin chargé : mêmes résultats que l\'Excel.'};
+$('fvSave').onclick=()=>{if(!fvRes||!fvRes.ok){$('fvMsg').textContent='Complète d\'abord le test.';return}const r=fvRes,H=LS.get('fvHist',[]);H.unshift({d:today(),name:FV.name,mass:r.mass,hpo:r.hpo,pts:r.pts.map(p=>({add:p.add,h:+p.h.toFixed(4)})),F0kg:+r.F0kg.toFixed(2),V0:+r.V0.toFixed(3),Pkg:+r.Pkg.toFixed(2),ratio:+r.o90.ratio.toFixed(3)});LS.set('fvHist',H);fvRenderHist();$('fvMsg').textContent='Test enregistré.'};
+$('fvCopy').onclick=async()=>{if(!fvRes||!fvRes.ok)return;const t=fvTxt();try{await navigator.clipboard.writeText(t);$('fvMsg').textContent='Bilan copié.';$('fvBox').hidden=true}catch(e){const b=$('fvBox');b.hidden=false;b.value=t;b.select();$('fvMsg').textContent='Sélectionne le texte ci-dessous pour le copier.'}};
+$('fvHist').onclick=e=>{const b=e.target.closest('.del');if(!b)return;const H=LS.get('fvHist',[]);H.splice(+b.dataset.i,1);LS.set('fvHist',H);fvRenderHist()};
+addEventListener('resize',drawFv);
+
+/* ---------- outil vidéo : temps de vol (principe My Jump) ---------- */
+const jv=$('jv'),jvV=$('jvVid');let jvTarget=null,jvA=null,jvB=null,jvBusy=false,jvWant=null;
+const jvSeek=t=>new Promise(r=>{let d=false;const f=()=>{if(d)return;d=true;jvV.removeEventListener('seeked',f);r()};jvV.addEventListener('seeked',f);setTimeout(f,2000);jvV.currentTime=Math.max(0,Math.min(t,(jvV.duration||0)-0.0005))});
+async function jvGo(t){jvWant=t;if(jvBusy)return;jvBusy=true;while(jvWant!=null){const x=jvWant;jvWant=null;await jvSeek(x);$('jvScrub').value=jvV.currentTime}jvBusy=false}
+const jvFps=()=>Math.max(1,num($('jvFps').value)||240),jvSlow=()=>Math.max(1,num($('jvSlow').value)||1);
+function jvShow(){const f=jvFps(),s=jvSlow();if(jvA!=null&&jvB!=null&&jvB>jvA){const fr=Math.round((jvB-jvA)*f),tf=fr/(f*s),h=G*tf*tf/8;$('jvT').textContent=`${fr} images · vol ${fmt(tf*1000,0)} ms · ${fmt(h*100,1)} cm`;$('jvUse').disabled=false}
+  else{$('jvT').textContent=jvA==null?'Place-toi au décollage':jvB==null?'Place-toi à l\'atterrissage':'L\'atterrissage doit être après le décollage';$('jvUse').disabled=true}}
+function jvOpen(i,j){jvTarget={i,j};jvA=jvB=null;jv.hidden=false;jvShow();if(!jvV.src)$('jvT').textContent='Choisis la vidéo du saut (ralenti conseillé)'}
+$('jvClose').onclick=()=>{jv.hidden=true;jvV.pause()};
+$('jvFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(jvV.src)URL.revokeObjectURL(jvV.src);jvV.src=URL.createObjectURL(f);
+  const ok=await new Promise(r=>{jvV.onloadedmetadata=()=>r(true);jvV.onerror=()=>r(false)});
+  if(!ok||!isFinite(jvV.duration)){$('jvT').textContent='Format non lu par ce navigateur';return}
+  try{await jvV.play();jvV.pause()}catch(err){}$('jvScrub').max=jvV.duration;jvA=jvB=null;await jvSeek(0);jvShow()};
+$('jvScrub').oninput=()=>jvGo(+$('jvScrub').value);
+jv.querySelector('.steps').onclick=e=>{const b=e.target.closest('button');if(!b||!jvV.src)return;jvGo(jvV.currentTime+(+b.dataset.s)/jvFps())};
+$('jvA').onclick=()=>{if(!jvV.src)return;jvA=jvV.currentTime;jvShow()};$('jvB').onclick=()=>{if(!jvV.src)return;jvB=jvV.currentTime;jvShow()};
+$('jvFps').oninput=$('jvSlow').oninput=jvShow;
+$('jvUse').onclick=()=>{const f=jvFps(),tf=Math.round((jvB-jvA)*f)/(f*jvSlow()),L=FV.loads[jvTarget.i];L.t[jvTarget.j]=FV.mode==='t'?(tf*1000).toFixed(0):(G*tf*tf/8*100).toFixed(1);fvSaveDraft();jv.hidden=true;fvRenderInputs()};
 
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!inFrame)navigator.serviceWorker.register('sw.js').catch(()=>{});
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&running&&!wake){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
