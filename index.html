@@ -562,6 +562,10 @@ function fvCalc(){
     <div class="kp4" style="margin-top:12px"><div><span>F0</span><b>${fmt(r.F0kg,1)}</b><span>N/kg · ${fmt(r.F0,0)} N</span></div><div><span>V0</span><b>${fmt(r.V0,2)}</b><span>m/s</span></div><div><span>Pmax</span><b>${fmt(r.Pkg,1)}</b><span>W/kg · ${fmt(r.Pmax,0)} W</span></div><div><span>Pente Sfv</span><b>${fmt(r.Skg,2)}</b><span>N·s/m/kg · optimal ${fmt(o.S,2)}</span></div></div>
     <div class="fig" style="margin-top:12px"><canvas id="fvCv"></canvas></div>
     <div class="legend"><span><i style="background:#ff3d9a"></i>Profil mesuré</span><span><i style="background:#fff;opacity:.7"></i>Profil optimal (même Pmax)</span></div>
+    <h3 style="margin:18px 0 4px;font-size:22px">Puissance force vs puissance vitesse</h3>
+    <p class="small mut" style="margin:0 0 6px" id="fvPvTx"></p>
+    <div class="fig" style="min-height:280px"><canvas id="fvPv"></canvas></div>
+    <div class="legend"><span><i style="background:#fff"></i>Ta courbe de puissance</span><span><i style="background:#fff;opacity:.5"></i>Courbe optimale (pointillés)</span><span><i style="background:#ff3d9a;height:10px;width:10px;border-radius:50%"></i>Tes sauts</span></div>
     <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Charge</th><th>Hauteur</th><th>F (N)</th><th>V (m/s)</th><th>P (W)</th></tr></thead><tbody>${r.pts.map(p=>`<tr><td>+${fmt(p.add,1)} kg</td><td>${fmt(p.h*100,1)} cm</td><td>${fmt(p.F,0)}</td><td>${fmt(p.V,2)}</td><td>${fmt(p.P,0)}</td></tr>`).join('')}</tbody></table></div>
     <p class="small ${r.r2<0.95?'warn':'mut'}" style="margin:8px 0 0">r² = ${fmt(r.r2,3)}${r.r2<0.95?' : relation peu linéaire, vérifie les essais ou refais une charge.':''} · Profil pour un départ à 30° (hors saut vertical) : ${fmt(r.o30.ratio*100,0)} % de l'optimal.</p>`;
   drawFv();
@@ -576,6 +580,32 @@ function drawFv(){
   g.setLineDash([7,6]);g.strokeStyle='rgba(255,255,255,.75)';g.lineWidth=2;g.beginPath();g.moveTo(fx(0),fy(o.F0o));g.lineTo(fx(o.V0o),fy(0));g.stroke();g.setLineDash([]);
   g.strokeStyle='#ff3d9a';g.lineWidth=3;g.beginPath();g.moveTo(fx(0),fy(r.F0kg));g.lineTo(fx(r.V0),fy(0));g.stroke();
   r.pts.forEach(p=>{g.fillStyle='#ff3d9a';g.strokeStyle='#0c1638';g.lineWidth=2;g.beginPath();g.arc(fx(p.V),fy(p.F/r.mass),6,0,7);g.fill();g.stroke()});
+  drawPv();
+}
+function drawPv(){
+  const c=$('fvPv');if(!c||!fvRes||!fvRes.ok)return;const b=c.getBoundingClientRect(),d=devicePixelRatio||1;c.width=b.width*d;c.height=b.height*d;const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);const w=b.width,h=b.height,r=fvRes,o=r.o90;
+  const F0=r.F0kg,V0=r.V0,P=r.Pkg,vP=V0/2,v1=V0*(0.5-Math.sqrt(0.05)),v2=V0*(0.5+Math.sqrt(0.05)),pw=v=>F0*v*(1-v/V0),po=v=>o.F0o*v*(1-v/o.V0o);
+  const vmax=Math.max(V0,o.V0o)*1.04,pmax=P*1.42,L=40,R=10,T=14,B=30,fx=v=>L+v/vmax*(w-L-R),fy=p=>T+(1-p/pmax)*(h-T-B),narrow=w<430;
+  $('fvPvTx').textContent=`Pmax ${fmt(P,1)} W/kg atteinte à ${fmt(vP,2)} m/s. Zone de puissance (≥ 80 % de Pmax) entre ${fmt(v1,2)} et ${fmt(v2,2)} m/s. Les vitesses sont celles du centre de masse pendant la poussée du saut, pas des vitesses de barre.`;
+  g.font='12px Inter,sans-serif';g.strokeStyle='#2a3a74';g.fillStyle='#a9b3d6';g.lineWidth=1;g.textAlign='right';
+  const ps=pmax>30?10:5;for(let p=0;p<=pmax;p+=ps){g.beginPath();g.moveTo(L,fy(p));g.lineTo(w-R,fy(p));g.stroke();g.fillText(p,L-6,fy(p)+4)}
+  g.textAlign='center';for(let v=0;v<=vmax-0.3;v+=0.5)g.fillText(fmt(v,1),fx(v),h-12);g.textAlign='right';g.fillText('m/s',w-R,h-12);g.textAlign='left';g.fillText('W/kg',L+4,T-2);
+  const grad=g.createLinearGradient(fx(0),0,fx(V0),0);grad.addColorStop(0,'#ff2a1f');grad.addColorStop(0.3,'#ff6a1f');grad.addColorStop(0.5,'#ff9a1a');grad.addColorStop(0.72,'#ffc21a');grad.addColorStop(1,'#ffe066');
+  g.beginPath();g.moveTo(fx(0),fy(0));for(let i=0;i<=120;i++){const v=V0*i/120;g.lineTo(fx(v),fy(pw(v)))}g.closePath();g.fillStyle=grad;g.globalAlpha=.9;g.fill();g.globalAlpha=1;
+  g.fillStyle='rgba(12,22,56,.35)';[[0,v1],[v2,V0]].forEach(([a,z])=>{g.save();g.beginPath();g.moveTo(fx(a),fy(0));for(let i=0;i<=60;i++){const v=a+(z-a)*i/60;g.lineTo(fx(v),fy(pw(v)))}g.lineTo(fx(z),fy(0));g.closePath();g.fill();g.restore()});
+  g.fillStyle='rgba(46,92,255,.9)';const bw=Math.max(6,fx(vP+0.04)-fx(vP-0.04));g.fillRect(fx(vP)-bw/2,fy(P),bw,fy(0)-fy(P));
+  g.setLineDash([3,4]);g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=1.2;
+  [[fy(P),'Pmax '+fmt(P,1)],[fy(0.8*P),'80 % Pmax']].forEach(([y,t])=>{g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke()});
+  [v1,v2].forEach(v=>{g.beginPath();g.moveTo(fx(v),fy(P*1.36));g.lineTo(fx(v),fy(0));g.stroke()});
+  g.setLineDash([7,6]);g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=2;g.beginPath();for(let i=0;i<=120;i++){const v=o.V0o*i/120;i?g.lineTo(fx(v),fy(po(v))):g.moveTo(fx(v),fy(po(v)))}g.stroke();g.setLineDash([]);
+  g.strokeStyle='#fff';g.lineWidth=2.5;g.beginPath();for(let i=0;i<=120;i++){const v=V0*i/120;i?g.lineTo(fx(v),fy(pw(v))):g.moveTo(fx(v),fy(pw(v)))}g.stroke();
+  g.font='600 12px Inter,sans-serif';g.textAlign='right';g.shadowColor='rgba(0,0,0,.7)';g.shadowBlur=4;g.fillStyle='#fff';g.fillText('Pmax = '+fmt(P,1)+' W/kg',w-R-2,fy(P)-6);g.fillText('80 % de Pmax',w-R-2,fy(0.8*P)-6);
+  const lab=(t,x,y)=>{const ls=t.split('|');g.textAlign='center';ls.forEach((s,i)=>g.fillText(s,x,y+i*14))};
+  g.font=`700 ${narrow?11:12}px Inter,sans-serif`;g.fillStyle='#ffffff';const ytop=fy(P*1.31);
+  lab('Force|maximale',fx(v1/2),fy(P*0.32));lab('Vitesse|maximale',fx((v2+V0)/2),fy(P*0.32));
+  lab(narrow?'Puiss.|force':'Puissance|force',fx((v1+vP)/2),ytop);lab(narrow?'Puiss.|vitesse':'Puissance|vitesse',fx((vP+v2)/2),ytop);
+  g.shadowBlur=0;const ps_=r.pts.slice().sort((a,b)=>a.V-b.V);r.pts.forEach(p=>{const pk=p.P/r.mass;g.fillStyle='#ff3d9a';g.strokeStyle='#0c1638';g.lineWidth=2;g.beginPath();g.arc(fx(p.V),fy(pk),6.5,0,7);g.fill();g.stroke()});
+  g.shadowBlur=4;g.fillStyle='#fff';g.font='600 11px Inter,sans-serif';g.textAlign='center';[ps_[0],ps_[ps_.length-1]].forEach(p=>g.fillText((p.add>0?'+':'')+fmt(p.add,0)+' kg',fx(p.V),fy(p.P/r.mass)+22));g.shadowBlur=0;
 }
 const fvTxt=()=>{const r=fvRes,o=r.o90;return [`Profil force-vitesse en saut · ${FV.name||'athlète'} · ${today()}`,`Masse ${fmt(r.mass,1)} kg · Hpo ${fmt(r.hpo*100,1)} cm`,...r.pts.map(p=>`+${fmt(p.add,1)} kg : ${fmt(p.h*100,1)} cm · F ${fmt(p.F,0)} N · V ${fmt(p.V,2)} m/s`),`F0 ${fmt(r.F0kg,1)} N/kg · V0 ${fmt(r.V0,2)} m/s · Pmax ${fmt(r.Pkg,1)} W/kg · r² ${fmt(r.r2,3)}`,`Sfv ${fmt(r.Skg,2)} · Sfv opt ${fmt(o.S,2)} N·s/m/kg · ${fmt(o.ratio*100,0)} % de l'optimal : ${fvCat(o.ratio)[0]}`].join('\n')};
 function fvRenderHist(){const H=LS.get('fvHist',[]);$('fvHist').innerHTML=H.length?H.map((t,i)=>`<tr><td>${esc(t.d)}</td><td>${esc(t.name||'–')}</td><td>${fmt(+t.F0kg,1)}</td><td>${fmt(+t.V0,2)}</td><td>${fmt(+t.Pkg,1)}</td><td class="${fvCat(+t.ratio)[1]}">${fmt(t.ratio*100,0)} %</td><td><button class="del" data-i="${i}">Suppr.</button></td></tr>`).join(''):'<tr><td colspan="7" class="mut">Aucun test enregistré.</td></tr>'}
