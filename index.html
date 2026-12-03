@@ -125,12 +125,12 @@ input[type=range]{width:100%;accent-color:var(--pink);height:40px}
 #stage{position:absolute;inset:0}
 #cam,#demoCv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #ov{position:absolute;inset:0;width:100%;height:100%}
-.topbar{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;display:flex;align-items:center;gap:10px;background:linear-gradient(#050a1ccc,#050a1c00)}
-.topbar button{min-height:44px;min-width:44px;padding:0 12px;border-radius:12px;background:#0c1638cc;backdrop-filter:blur(8px)}
+.topbar{pointer-events:none;position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;display:flex;align-items:center;gap:10px;background:linear-gradient(#050a1ccc,#050a1c00)}
+.topbar button,.topbar .pill{pointer-events:auto}.topbar button{min-height:44px;min-width:44px;padding:0 12px;border-radius:12px;background:#0c1638cc;backdrop-filter:blur(8px)}
 .ttl{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pill{font-size:13px;font-weight:600;border-radius:999px;padding:6px 10px;background:#0c1638cc;white-space:nowrap}
 .pill.on{background:var(--green);color:#052512}.pill.lost{background:var(--amber);color:#2a1800}
-#banner{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 70px);transform:translateX(-50%);background:var(--pink);color:#fff;font-weight:700;padding:12px 18px;border-radius:14px;text-align:center;max-width:90vw;box-shadow:0 10px 30px #0008;pointer-events:none}
+#banner{background:var(--pink);color:#fff;font-weight:700;padding:10px 14px;border-radius:12px;text-align:center;pointer-events:none}
 #meter{position:absolute;right:12px;top:30%;height:34%;width:12px;border-radius:12px;background:#0c1638aa;overflow:hidden;pointer-events:none}
 #meterFill{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--pink);border-radius:12px;transition:height .06s linear}
 #meterTx{position:absolute;right:30px;top:calc(30% - 6px);font-size:13px;font-weight:600;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none}
@@ -150,6 +150,8 @@ input[type=range]{width:100%;accent-color:var(--pink);height:40px}
 .hbtns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px}
 .hbtns button{background:#0c1638dd}
 .hbtns .pri{min-height:52px}
+#live.cal .hrow,#live.cal .lossbar,#live.cal .losstx,#live.cal #repChips,#live.cal #meter,#live.cal #meterTx{display:none}
+#live.cal .hud{background:#050a1c;padding-top:12px}#live.cal .topbar{background:#050a1c}
 #stop{position:fixed;inset:0;background:#ff4b3ef0;display:grid;place-content:center;text-align:center;gap:10px;z-index:5;padding:24px}
 #stop b{font:800 clamp(90px,30vw,180px)/1 "Barlow Condensed",sans-serif}
 #stop.show{animation:flash .5s ease-out}@keyframes flash{0%{opacity:0}100%{opacity:1}}
@@ -157,9 +159,9 @@ input[type=range]{width:100%;accent-color:var(--pink);height:40px}
 <section class="screen" id="live" hidden>
   <div id="stage"><video id="cam" playsinline muted autoplay></video><canvas id="demoCv" width="720" height="1000" hidden></canvas><canvas id="ov"></canvas></div>
   <div class="topbar"><button id="bBack" aria-label="Retour">‹</button><span class="ttl" id="ttl"></span><span class="pill on" id="lkPill" hidden>Ordi</span><span class="pill" id="pill">Calibrage</span><button id="bFlip" aria-label="Changer de caméra">⇄</button></div>
-  <div id="banner"></div>
   <div id="meter" aria-hidden="true"><div id="meterFill"></div></div><div id="meterTx">0,00</div>
   <div class="hud">
+    <div id="banner"></div>
     <div class="hrow">
       <div><div class="num" id="vBig">–</div><div class="unit" id="vSub">m/s · vitesse moyenne de la dernière rép.</div></div>
       <div class="repn"><b id="nRep">0</b><span class="unit">rép.</span></div>
@@ -312,7 +314,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:10px 5px;
 #rxStage{position:relative;background:#000;min-height:0;cursor:crosshair}
 #rxVid,#rxOv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #rxNoVid{position:absolute;inset:0;display:grid;place-content:center;color:var(--mut);text-align:center;padding:20px}
-#rxBanner{position:absolute;left:50%;top:16px;transform:translateX(-50%);background:var(--pink);color:#fff;font-weight:700;padding:12px 18px;border-radius:14px;text-align:center;max-width:90%;pointer-events:none}
+#rxBanner{background:var(--pink);color:#fff;font-weight:700;font-size:18px;padding:12px 16px;border-radius:12px;text-align:center}
 .rxside{background:var(--night);border-left:1px solid var(--line);padding:18px 22px;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:16px;min-height:0;overflow:auto}
 .rxtop{display:flex;align-items:center;gap:10px}.rxtop .ttl{font-size:18px}
 #rxV{font-size:clamp(110px,13vw,210px);font-weight:800;letter-spacing:-2px}
@@ -339,9 +341,9 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:10px 5px;
     <button id="rxQuit">‹ Accueil</button>
   </div>
   <div id="rxLive" hidden>
-    <div id="rxStage"><video id="rxVid" playsinline muted autoplay></video><canvas id="rxOv"></canvas><div id="rxNoVid">En attente de l'image du téléphone…</div><div id="rxBanner" hidden></div></div>
+    <div id="rxStage"><video id="rxVid" playsinline muted autoplay></video><canvas id="rxOv"></canvas><div id="rxNoVid">En attente de l'image du téléphone…</div></div>
     <div class="rxside">
-      <div class="rxtop"><span class="ttl" id="rxTtl">Téléphone relié</span><span class="pill" id="rxPill">–</span></div>
+      <div style="display:grid;gap:12px"><div class="rxtop"><span class="ttl" id="rxTtl">Téléphone relié</span><span class="pill" id="rxPill">–</span></div><div id="rxBanner" hidden></div></div>
       <div style="display:grid;gap:10px">
         <div class="rxbig"><div><div class="num" id="rxV">–</div><div class="unit" id="rxSub">m/s · vitesse moyenne de la dernière rép.</div></div><div class="repn"><b id="rxN">0</b><span class="unit">rép.</span></div></div>
         <div class="rxlive" aria-hidden="true"><div id="rxLiveF"></div></div>
@@ -412,7 +414,10 @@ function banner(){
   if(demo&&phase==='track'){b.hidden=reps.length>0;b.textContent='Démo : 6 squats simulés';}
   else{b.hidden=phase==='track';b.textContent=m[phase]||''}
   p.className='pill'+(phase==='track'?(lost?' lost':' on'):'');p.textContent=phase!=='track'?'Calibrage':lost?'Marqueur perdu':'Suivi actif';
+  calLayout();
 }
+function calLayout(){const L=$('live'),cal=phase!=='track'&&!demo,was=L.classList.contains('cal');L.classList.toggle('cal',cal);
+  stage.style.top=cal?L.querySelector('.topbar').offsetHeight+'px':'0';stage.style.bottom=cal?L.querySelector('.hud').offsetHeight+'px':'0';if(was!==cal&&running)resize()}
 $('ttl').textContent='';
 async function start(isDemo){
   ensureAudio();$('camErr').hidden=true;demo=isDemo;
@@ -513,7 +518,7 @@ function updHUD(force){
   const v=Math.max(0,vNow);$('meterFill').style.height=Math.min(100,v/1.5*100)+'%';$('meterTx').textContent=fmt(v);
 }
 function resize(){const d=devicePixelRatio||1;ov.width=stage.clientWidth*d;ov.height=stage.clientHeight*d}
-addEventListener('resize',()=>{if(running)resize();drawLV()});
+addEventListener('resize',()=>{if(running){calLayout();resize()}drawLV()});
 function rect(){const W=stage.clientWidth,H=stage.clientHeight,k=Math.min(W/srcW,H/srcH);return{k:k*srcW/pw,x:(W-srcW*k)/2,y:(H-srcH*k)/2}}
 function drawOv(){
   const d=devicePixelRatio||1,r=rect();ox.setTransform(d,0,0,d,0,0);ox.clearRect(0,0,ov.width,ov.height);
